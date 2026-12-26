@@ -17,11 +17,11 @@ return new class extends Migration
         });
 
         // Backfill data from meta
-        $entries = LoanLedgerEntry::whereNotNull('meta')->where('type', 'payment')->get();
+        $entries = LoanLedgerEntry::withoutGlobalScopes()->whereNotNull('meta')->where('type', 'payment')->get();
         foreach ($entries as $entry) {
             if (isset($entry->meta['payment_id'])) {
                 $entry->payment_id = $entry->meta['payment_id'];
-                $entry->save();
+                $entry->saveQuietly();
             }
         }
     }
