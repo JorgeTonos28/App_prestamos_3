@@ -38,6 +38,7 @@ const filterForm = reactive({
 });
 
 const statusLabels = {
+    unknown: 'Entrega sin confirmar',
     pending: 'Pendiente',
     simulated: 'Simulado',
     accepted: 'Aceptado · sin confirmar',
@@ -111,7 +112,7 @@ const templateProfile = computed(() => {
 const templateCredits = computed(() => props.provider.test_mode
     ? 0
     : templateProfile.value.segments * Number(props.provider.credit_rate || 0));
-const templateCost = computed(() => templateCredits.value * Number(props.form.sms_cost_per_credit || 0));
+const templateCost = computed(() => templateCredits.value * Number(props.provider.cost_per_credit_dop || 0));
 
 const ackIsActive = computed(() => props.provider.ack_configured && props.provider.ack_https);
 
@@ -375,15 +376,13 @@ const statusLabel = (item) => {
                         <span>{{ templateProfile.characters }} caracteres</span>
                         <span>{{ templateProfile.unicode ? 'Unicode' : 'GSM' }}</span>
                         <span v-if="!provider.test_mode && provider.credit_rate > 0">≈ {{ formatNumber(templateCredits, 4) }} créditos</span>
-                        <span v-if="!provider.test_mode && provider.credit_rate > 0 && Number(form.sms_cost_per_credit || 0) > 0">≈ {{ formatDop(templateCost) }}</span>
+                        <span v-if="!provider.test_mode && provider.credit_rate > 0 && Number(provider.cost_per_credit_dop || 0) > 0">≈ {{ formatDop(templateCost) }}</span>
                     </div>
                     <p class="mt-2 text-xs text-primary-700">Es una referencia: la longitud final puede variar al sustituir nombre, monto y días de atraso.</p>
                 </div>
 
                 <div class="space-y-2 border-t border-surface-100 pt-5">
-                    <Label for="sms_cost_per_credit">Costo efectivo de 1 crédito LabsMobile (RD$)</Label>
-                    <Input id="sms_cost_per_credit" v-model="form.sms_cost_per_credit" type="number" min="0" step="0.0001" class="max-w-xs" />
-                    <p class="text-xs text-surface-500">LabsMobile informa cuántos créditos consume un SMS a RD; este valor convierte esos créditos al costo real de tu paquete en pesos dominicanos.</p>
+                    <p class="text-xs text-surface-500">El costo del crédito lo administra la plataforma. Estimación por crédito en RD$: {{ formatDop(provider.cost_per_credit_dop) }}.</p>
                 </div>
 
                 <div class="flex justify-end gap-2 border-t border-surface-100 pt-5">

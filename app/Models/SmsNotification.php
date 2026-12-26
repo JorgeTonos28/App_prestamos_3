@@ -8,6 +8,7 @@ class SmsNotification extends Model
 {
     use \App\Tenancy\BelongsToTenant;
     protected $guarded = [];
+    protected $hidden = ['provider_response'];
 
     protected $casts = [
         'sent_at' => 'datetime',

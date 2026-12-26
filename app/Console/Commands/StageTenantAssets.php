@@ -30,6 +30,10 @@ class StageTenantAssets extends Command
                 $this->error('Missing or oversized asset; review manually.'); return self::FAILURE;
             }
             $name = basename($source);
+            if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp', 'gif', 'ico'], true)) {
+                $this->error('Active or unsupported asset format; review manually.');
+                return self::FAILURE;
+            }
             $target = 'tenants/'.$tenant->id.'/settings/'.$name;
             $bytes = $public->get($source);
             if ($private->exists($target) && hash('sha256', $private->get($target)) !== hash('sha256', $bytes)) {

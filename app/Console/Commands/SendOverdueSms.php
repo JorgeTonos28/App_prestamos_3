@@ -114,7 +114,7 @@ class SendOverdueSms extends Command
             );
 
             if ($this->option('dry-run')) {
-                $this->line("{$client->first_name} {$client->last_name} | {$client->phone} | {$message}");
+                $skipped++;
 
                 continue;
             }
@@ -128,10 +128,12 @@ class SendOverdueSms extends Command
                     null,
                 );
                 $sent++;
+            } catch (\App\Services\DuplicateOverdueSms) {
+                $skipped++;
             } catch (Throwable $e) {
                 Log::error('Failed to send overdue SMS', [
                     'client_id' => $client->id,
-                    'error' => $e->getMessage(),
+                    'exception_type' => $e::class,
                 ]);
                 $failed++;
             }

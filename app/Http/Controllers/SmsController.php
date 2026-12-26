@@ -51,7 +51,10 @@ class SmsController extends Controller
                 $request->user(),
             );
         } catch (Throwable $e) {
-            report($e);
+            \Illuminate\Support\Facades\Log::warning('SMS dispatch failed', [
+                'tenant_id' => app(\App\Tenancy\TenantContext::class)->id(),
+                'exception_type' => $e::class,
+            ]);
 
             throw ValidationException::withMessages([
                 'message' => 'No se pudo enviar el SMS. Revisa el historial para ver el detalle del proveedor.',
@@ -75,7 +78,7 @@ class SmsController extends Controller
                 'checked_at' => now()->toIso8601String(),
             ], now()->addMinutes(10));
         } catch (Throwable $e) {
-            return redirect()->back()->with('error', 'No se pudo consultar el saldo de LabsMobile: '.$e->getMessage());
+            return redirect()->back()->with('error', 'No se pudo consultar el saldo de LabsMobile.');
         }
 
         return redirect()->back()->with('success', 'Saldo de LabsMobile actualizado.');

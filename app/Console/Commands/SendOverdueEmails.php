@@ -32,6 +32,7 @@ class SendOverdueEmails extends Command
      */
     public function handle(ArrearsCalculator $calculator)
     {
+        if (!$this->hasRequiredTenant()) return self::FAILURE;
         $this->info('Starting overdue email check...');
 
         $activeLoans = Loan::where('status', 'active')
@@ -48,17 +49,19 @@ class SendOverdueEmails extends Command
                 if ($loan->client && $loan->client->email) {
 
                     try {
-                        Mail::to($loan->client->email)->queue(new OverdueLoanMail($loan, $arrears));
-                        $this->info("Email sent to {$loan->client->email} (Loan {$loan->code})");
+                        if (config('tenancy.enabled')) {
+                            \App\Jobs\DeliverTenantEmail::dispatch(app(\App\Tenancy\TenantContext::class)->requireId(), 'overdue', $loan->id)->afterCommit();
+                        } else {
+                            Mail::to($loan->client->email)->queue(new OverdueLoanMail($loan, $arrears));
+                        }
                         $count++;
                     } catch (\Exception $e) {
-                        $this->error("Failed to send email to {$loan->client->email}: " . $e->getMessage());
-                        Log::error("Failed to send overdue email: " . $e->getMessage());
+                        Log::error('Failed to queue overdue email.', ['loan_id' => $loan->id, 'exception_type' => $e::class]);
                     }
                 }
             }
         }
 
-        $this->info("Finished. Sent $count emails.");
+        $this->info("Finished. Queued $count emails.");
     }
 }

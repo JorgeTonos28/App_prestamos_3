@@ -15,7 +15,7 @@ class SettingsController extends Controller
 {
     public function edit(Request $request, SmsDispatchService $smsDispatcher)
     {
-        $settings = Setting::pluck('value', 'key')->all();
+        $settings = \App\Tenancy\TenantSettings::publicValues();
         $tabs = ['general', 'loans', 'legal', 'email', 'sms'];
         $activeTab = in_array($request->input('tab'), $tabs, true)
             ? $request->input('tab')
@@ -30,7 +30,7 @@ class SettingsController extends Controller
             'sms_search' => ['nullable', 'string', 'max:150'],
             'sms_from' => ['nullable', 'date'],
             'sms_to' => $smsToRules,
-            'sms_status' => ['nullable', 'in:pending,simulated,accepted,delivered,failed'],
+            'sms_status' => ['nullable', 'in:pending,simulated,accepted,delivered,failed,unknown'],
             'sms_source' => ['nullable', 'in:manual,overdue'],
         ]);
 
@@ -46,7 +46,7 @@ class SettingsController extends Controller
         $creditRate = $providerConfigured
             ? $smsDispatcher->dominicanCreditRate()
             : 0.0;
-        $costPerCreditDop = max(0, (float) ($settings['sms_cost_per_credit'] ?? 0));
+        $costPerCreditDop = \App\Services\SmsTariff::costPerCredit();
 
         $smsQuery = SmsNotification::query()
             ->with([
@@ -170,10 +170,16 @@ class SettingsController extends Controller
 
     public function update(Request $request)
     {
+        if (config('tenancy.enabled')) {
+            foreach ($request->keys() as $key) {
+                abort_if(str_starts_with($key, 'sms_cost_') || str_starts_with($key, 'labsmobile_')
+                    || str_starts_with($key, 'provider_'), 422, 'Parámetro de plataforma no editable.');
+            }
+        }
         $validated = $request->validate([
             'app_name' => 'nullable|string|max:255',
-            'logo' => 'nullable|image|max:1024',
-            'dark_logo' => 'nullable|image|max:1024',
+            'logo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:1024',
+            'dark_logo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:1024',
             'favicon' => 'nullable|image|mimes:ico,png|max:512',
             'email_sender_name' => 'nullable|string|max:255',
             'email_sender_address' => 'nullable|email|max:255',
@@ -184,7 +190,6 @@ class SettingsController extends Controller
             'overdue_sms_start_day' => 'nullable|integer|min:1|max:365',
             'overdue_sms_interval_days' => 'nullable|integer|min:1|max:365',
             'overdue_sms_body' => 'nullable|string|max:1000',
-            'sms_cost_per_credit' => 'nullable|numeric|min:0|max:999999',
             'sidebar_logo_height' => 'nullable|integer|min:20|max:120',
             'color_theme' => 'nullable|in:default,carolina,pinky',
             'butterfly_enabled' => 'nullable|boolean',
@@ -250,7 +255,6 @@ class SettingsController extends Controller
             'overdue_sms_start_day',
             'overdue_sms_interval_days',
             'overdue_sms_body',
-            'sms_cost_per_credit',
         ];
         foreach ($smsKeys as $key) {
             if ($request->has($key)) {

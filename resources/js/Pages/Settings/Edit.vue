@@ -66,8 +66,6 @@ const form = useForm({
     overdue_sms_start_day: Number(props.settings.overdue_sms_start_day || 1),
     overdue_sms_interval_days: Number(props.settings.overdue_sms_interval_days || 1),
     overdue_sms_body: props.settings.overdue_sms_body || 'Hola {client_first_name}. Tiene RD${amount_due} vencidos y {days_overdue} dias de atraso. Favor regularizar su pago. Gracias.',
-    sms_cost_per_credit: props.settings.sms_cost_per_credit ?? '0.0000',
-    sms_cost_currency: 'DOP',
 });
 
 const submit = () => {
