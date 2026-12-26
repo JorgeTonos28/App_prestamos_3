@@ -43,6 +43,30 @@ class BackfillTenantOwnership extends Command
                     throw new \LogicException('Refinance client mismatch.');
                 }
             }
+            foreach (['payment_id', 'triggered_by_payment_id'] as $field) {
+                if (DB::table('loan_ledger_entries as e')->join('payments as p', 'e.'.$field, '=', 'p.id')
+                    ->whereColumn('e.loan_id', '!=', 'p.loan_id')->exists()) {
+                    throw new \LogicException('Ledger payment does not belong to its loan.');
+                }
+            }
+            if (DB::table('sms_notifications as s')->join('loans as l', 's.loan_id', '=', 'l.id')
+                ->whereColumn('s.client_id', '!=', 'l.client_id')->exists()) {
+                throw new \LogicException('SMS client does not belong to its loan.');
+            }
+            // Check consolidation cycles during simulation, before any assignment.
+            $targets = DB::table('loans')->whereNotNull('consolidated_into_loan_id')
+                ->pluck('consolidated_into_loan_id', 'id')->all();
+            $visited = [];
+            foreach (array_keys($targets) as $start) {
+                $path = [];
+                $node = $start;
+                while (isset($targets[$node]) && !isset($visited[$node])) {
+                    if (isset($path[$node])) throw new \LogicException('Cyclic loan consolidation.');
+                    $path[$node] = true;
+                    $node = $targets[$node];
+                }
+                $visited += $path;
+            }
             if ($this->option('apply')) {
                 foreach ($this->tables as $table) {
                     if ($table !== 'loans') {
