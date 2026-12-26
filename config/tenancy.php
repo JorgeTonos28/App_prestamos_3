@@ -1,5 +1,5 @@
 <?php
 
 return [
-    'enabled' => env('TENANCY_ENABLED', true),
+    'enabled' => env('APP_ENV') === 'testing' ? env('TENANCY_ENABLED', true) : true,
 ];

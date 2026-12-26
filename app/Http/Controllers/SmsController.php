@@ -23,8 +23,8 @@ class SmsController extends Controller
         }
 
         $validated = $request->validate([
-            'client_id' => ['required', 'integer', 'exists:clients,id'],
-            'loan_id' => ['nullable', 'integer', 'exists:loans,id'],
+            'client_id' => ['required', 'integer', \App\Tenancy\TenantRules::exists('clients')],
+            'loan_id' => ['nullable', 'integer', \App\Tenancy\TenantRules::exists('loans')],
             'message' => ['required', 'string', 'max:1000'],
         ]);
 
@@ -69,7 +69,7 @@ class SmsController extends Controller
     {
         try {
             $balance = $provider->balance();
-            Cache::put('labsmobile.balance', [
+            Cache::put(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.balance'), [
                 'credits' => $balance,
                 'checked_at' => now()->toIso8601String(),
             ], now()->addMinutes(10));

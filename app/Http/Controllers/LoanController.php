@@ -145,7 +145,7 @@ class LoanController extends Controller
     public function store(Request $request, InstallmentCalculator $calculator, PaymentService $paymentService, AmortizationService $amortizationService, InterestEngine $interestEngine, LegalStatusService $legalStatusService)
     {
         $validated = $request->validate([
-            'client_id' => 'required|exists:clients,id',
+            'client_id' => ['required', \App\Tenancy\TenantRules::exists('clients')],
             'start_date' => 'required|date',
             'principal_initial' => 'required|numeric|min:1',
             'modality' => 'required|in:daily,weekly,biweekly,monthly',
@@ -187,7 +187,7 @@ class LoanController extends Controller
 
             // Consolidation params
             'consolidation_loan_ids' => 'nullable|array',
-            'consolidation_loan_ids.*' => 'exists:loans,id'
+            'consolidation_loan_ids.*' => [\App\Tenancy\TenantRules::exists('loans')]
         ]);
 
         try {
@@ -492,7 +492,10 @@ class LoanController extends Controller
 
     public function show(Loan $loan, InterestEngine $interestEngine, AmortizationService $amortizationService, LegalStatusService $legalStatusService)
     {
-        $legalStatusService->moveToLegalIfNeeded($loan->fresh(), now());
+        // The historical detail view can post a legal entry. Readers must never trigger it.
+        if (!config('tenancy.enabled') || \Illuminate\Support\Facades\Gate::allows('update', $loan)) {
+            $legalStatusService->moveToLegalIfNeeded($loan->fresh(), now());
+        }
         $loan = $loan->fresh();
 
         $loan->load(['client', 'ledgerEntries', 'openAdjustment.openedBy']);
@@ -900,7 +903,7 @@ class LoanController extends Controller
     {
         $validated = $request->validate([
             'loan_ids' => 'required|array|min:1',
-            'loan_ids.*' => 'integer|exists:loans,id',
+            'loan_ids.*' => ['integer', \App\Tenancy\TenantRules::exists('loans')],
             'source_tab' => 'nullable|in:closed,cancelled',
         ]);
 

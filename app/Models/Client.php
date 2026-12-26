@@ -21,7 +21,7 @@ class Client extends Model
                 return;
             }
 
-            $existingCodes = self::query()
+            $existingCodes = self::query()->withTrashed()
                 ->whereNotNull('client_code')
                 ->pluck('client_code');
 

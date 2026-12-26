@@ -158,7 +158,7 @@ class SettingsController extends Controller
                 'enabled' => (bool) config('services.labsmobile.enabled', false),
                 'configured' => $providerConfigured,
                 'test_mode' => (bool) config('services.labsmobile.test_mode', true),
-                'balance' => Cache::get('labsmobile.balance'),
+                'balance' => Cache::get(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.balance')),
                 'credit_rate' => $creditRate,
                 'cost_per_credit_dop' => $costPerCreditDop,
                 'ack_configured' => $ackUrl !== '' && $webhookToken !== '',
@@ -317,18 +317,18 @@ class SettingsController extends Controller
         }
 
         if ($request->hasFile('logo')) {
-            $path = $request->file('logo')->store('settings', 'public');
-            Setting::updateOrCreate(['key' => 'logo_path'], ['value' => Storage::url($path)]);
+            $path = \App\Tenancy\TenantFiles::store($request->file('logo'));
+            Setting::updateOrCreate(['key' => 'logo_path'], ['value' => $path]);
         }
 
         if ($request->hasFile('dark_logo')) {
-            $path = $request->file('dark_logo')->store('settings', 'public');
-            Setting::updateOrCreate(['key' => 'dark_logo_path'], ['value' => Storage::url($path)]);
+            $path = \App\Tenancy\TenantFiles::store($request->file('dark_logo'));
+            Setting::updateOrCreate(['key' => 'dark_logo_path'], ['value' => $path]);
         }
 
         if ($request->hasFile('favicon')) {
-            $path = $request->file('favicon')->store('settings', 'public');
-            Setting::updateOrCreate(['key' => 'favicon_path'], ['value' => Storage::url($path)]);
+            $path = \App\Tenancy\TenantFiles::store($request->file('favicon'));
+            Setting::updateOrCreate(['key' => 'favicon_path'], ['value' => $path]);
         }
 
         return redirect()->back()->with('success', 'Configuración actualizada correctamente.');

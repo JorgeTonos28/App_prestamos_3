@@ -19,7 +19,8 @@ class ResolveTenant
         if (!$membership && !$selected) $membership = (clone $memberships)->count() === 1 ? $memberships->first() : null;
         if (!$membership) return redirect()->route('tenants.index');
         $request->session()->put('tenant_id', $membership->tenant_id);
-        if ($membership->role === 'reader' && !in_array($request->method(), ['GET','HEAD'], true)) abort(403);
+        $request->attributes->set('tenant_role', $membership->role);
+        \Illuminate\Support\Facades\Gate::authorize('access', [$membership, $request->method(), $request->route()?->getName()]);
         return app(TenantContext::class)->run($membership->tenant_id, fn () => $next($request));
     }
 }

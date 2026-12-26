@@ -11,9 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['tenant' => \App\Http\Middleware\ResolveTenant::class]);
+        $middleware->alias(['tenant' => \App\Http\Middleware\ResolveTenant::class, 'tenant.resource' => \App\Http\Middleware\AuthorizeTenantResource::class]);
 $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ResolveTenant::class);
-$middleware->web(append: [
+$middleware->appendToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\AuthorizeTenantResource::class);
+        $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
     })

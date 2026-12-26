@@ -20,7 +20,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        $this->app->scoped(\App\Tenancy\TenantContext::class);
-        //
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\TenantMembership::class, \App\Policies\TenantMembershipPolicy::class);
+        foreach ([\App\Models\Client::class, \App\Models\Loan::class, \App\Models\Payment::class] as $model) {
+            \Illuminate\Support\Facades\Gate::policy($model, \App\Policies\TenantResourcePolicy::class);
+        }
     }
 }

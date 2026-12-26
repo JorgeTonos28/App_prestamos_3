@@ -36,11 +36,13 @@ class TenantController extends Controller
     {
         $id = app(\App\Tenancy\TenantContext::class)->requireId();
         abort_unless(TenantMembership::where('tenant_id', $id)->where('user_id', $request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
-        return response()->json(TenantMembership::where('tenant_id', $id)->with('user:id,name,email')->get());
+        $members = TenantMembership::where('tenant_id', $id)->with('user:id,name,email')->get();
+        return $request->wantsJson() ? response()->json($members) : Inertia::render('Tenants/Members', ['members' => $members]);
     }
     public function updateMember(Request $request, int $user)
     {
         $id = app(\App\Tenancy\TenantContext::class)->requireId();
+        abort_unless(\App\Models\User::whereKey($user)->exists(), 404);
         $data = $request->validate(['role' => ['required', Rule::in(TenantMembership::ROLES)], 'status' => ['required', Rule::in(['active','revoked'])]]);
         DB::transaction(function () use ($id, $request, $user, $data) {
             Tenant::whereKey($id)->lockForUpdate()->firstOrFail();
@@ -51,6 +53,6 @@ class TenantController extends Controller
             }
             TenantMembership::updateOrCreate(['tenant_id'=>$id,'user_id'=>$user], $data);
         });
-        return response()->noContent();
+        return $request->wantsJson() ? response()->noContent() : redirect()->route('tenants.members');
     }
 }

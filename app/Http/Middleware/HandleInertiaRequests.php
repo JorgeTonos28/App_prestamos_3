@@ -33,26 +33,22 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $settings = [];
-
-        try {
-            if (Schema::hasTable('settings')) {
-                $settings = Setting::pluck('value', 'key')->all();
-            }
-        } catch (\Exception $e) {
-            Log::error('Failed to load settings in HandleInertiaRequests: '.$e->getMessage());
-        }
+        $settings = null;
+        $loadSettings = function () use (&$settings): array {
+            return $settings ??= Schema::hasTable('settings') ? Setting::pluck('value', 'key')->all() : [];
+        };
 
         return [
             ...parent::share($request),
             'auth' => [
                 'user' => $request->user(),
             ],
-            'settings' => $settings,
-            'smsPricing' => [
+            'tenantRole' => fn () => $request->attributes->get('tenant_role'),
+            'settings' => $loadSettings,
+            'smsPricing' => fn () => [
                 'test_mode' => (bool) config('services.labsmobile.test_mode', true),
-                'credit_rate' => (float) (Cache::get('labsmobile.price.DO') ?? 0),
-                'cost_per_credit_dop' => max(0, (float) ($settings['sms_cost_per_credit'] ?? 0)),
+                'credit_rate' => (float) (Cache::get((config('tenancy.enabled') && !app(\App\Tenancy\TenantContext::class)->id() ? 'tenant:none:sms' : app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO'))) ?? 0),
+                'cost_per_credit_dop' => max(0, (float) ($loadSettings()['sms_cost_per_credit'] ?? 0)),
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
