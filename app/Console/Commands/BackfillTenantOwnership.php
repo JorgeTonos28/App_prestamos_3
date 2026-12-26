@@ -21,6 +21,13 @@ class BackfillTenantOwnership extends Command
                 }
                 $this->line($table.': '.DB::table($table)->whereNull('tenant_id')->count().' unassigned');
             }
+            foreach (['clients' => ['national_id', 'client_code'], 'loans' => ['code'], 'settings' => ['key']] as $table => $columns) {
+                foreach ($columns as $column) {
+                    if (DB::table($table)->whereNotNull($column)->groupBy($column)->havingRaw('COUNT(*) > 1')->exists()) {
+                        throw new \LogicException('Duplicate legacy key: '.$table.'.'.$column);
+                    }
+                }
+            }
             $links = [
                 ['loans','client_id','clients'], ['loans','consolidated_into_loan_id','loans'],
                 ['payments','loan_id','loans'], ['payments','client_id','clients'],
@@ -52,6 +59,10 @@ class BackfillTenantOwnership extends Command
             if (DB::table('sms_notifications as s')->join('loans as l', 's.loan_id', '=', 'l.id')
                 ->whereColumn('s.client_id', '!=', 'l.client_id')->exists()) {
                 throw new \LogicException('SMS client does not belong to its loan.');
+            }
+            if (DB::table('loans as l')->join('loans as target', 'l.consolidated_into_loan_id', '=', 'target.id')
+                ->whereColumn('l.client_id', '!=', 'target.client_id')->exists()) {
+                throw new \LogicException('Consolidation client mismatch.');
             }
             // Check consolidation cycles during simulation, before any assignment.
             $targets = DB::table('loans')->whereNotNull('consolidated_into_loan_id')
@@ -88,7 +99,13 @@ class BackfillTenantOwnership extends Command
         try {
             if ($this->option('apply')) DB::transaction($work);
             else $work();
-        } catch (\LogicException $e) { $this->error($e->getMessage()); return self::FAILURE; }
+        } catch (\LogicException $e) {
+            $this->error($e->getMessage());
+            return self::FAILURE;
+        } catch (\Throwable) {
+            $this->error('Backfill failed. Verify transaction outcome before retrying.');
+            return self::FAILURE;
+        }
         return self::SUCCESS;
     }
 }

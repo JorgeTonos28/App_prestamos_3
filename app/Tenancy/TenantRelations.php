@@ -23,6 +23,13 @@ class TenantRelations
                 throw new LogicException('Invalid tenant relationship: '.$field);
             }
         }
+        if ($model->getTable() === 'loans' && $model->consolidated_into_loan_id !== null) {
+            if ((int) $model->consolidated_into_loan_id === (int) $model->id
+                || ! DB::table('loans')->where('id', $model->consolidated_into_loan_id)
+                    ->where('tenant_id', $tenant)->where('client_id', $model->client_id)->exists()) {
+                throw new LogicException('Consolidation client mismatch.');
+            }
+        }
         if (in_array($model->getTable(), ['payments', 'sms_notifications'], true) && $model->loan_id && $model->client_id
             && ! DB::table('loans')->where('id', $model->loan_id)->where('client_id', $model->client_id)->exists()) {
             throw new LogicException('Loan and client do not match.');
