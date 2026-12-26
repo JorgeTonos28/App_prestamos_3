@@ -1,5 +1,7 @@
 # Fase 1 · Aislamiento de carteras
 
+La [auditoría correctiva de seguridad e integridad](caona-phase-1-security-audit.md) documenta las decisiones y la validación vigentes del PR #51.
+
 ## Alcance y estado
 
 La rama `codex/presto-multitenant-phase-1` prepara Presto para varias carteras en desarrollo. El PR #50 conserva la especificación documental y permanece sin fusionar. Esta fase no modifica Core, Vamo, producción, DNS, hosting ni Stripe. No contiene SSO de Core, cobros, suspensión comercial automática ni un panel global de facturación. Esas funciones pertenecen a fases posteriores.
@@ -13,7 +15,7 @@ La prueba de visibilidad archivada fijaba un préstamo en 2026-03-01 y consultab
 - `tenants` conserva un identificador público ULID generado al crear la cartera. El modelo impide modificarlo. Los identificadores internos de usuarios y registros históricos se conservan.
 - `tenant_memberships` relaciona usuarios locales y carteras. Una persona puede tener roles distintos en varias carteras. Los roles son propietario, administrador, operador y lector. Solo el propietario administra membresías. No se permite revocar o degradar al último propietario activo.
 - La selección se valida contra una membresía activa y una cartera activa. El contexto se establece en servidor antes de resolver modelos de ruta y se restaura al salir. Sin contexto, las consultas de modelos de cartera no devuelven filas y las escrituras fallan.
-- Los modelos de clientes, préstamos, pagos, ledger, refinanciaciones, ajustes, notificaciones SMS y configuración quedan acotados por cartera. La autorización de recursos se aplica en servidor. El lector no puede mutar y abrir el detalle de un préstamo no dispara para él la transición legal automática.
+- Los modelos de clientes, préstamos, pagos, ledger, refinanciaciones, ajustes, notificaciones SMS y configuración quedan acotados por cartera. La autorización de recursos se aplica en servidor. Las capacidades se verifican por operación. Abrir el detalle de un préstamo no dispara transiciones legales para ningún rol.
 - Los códigos de préstamo y cliente, el documento de cliente y las claves de configuración son únicos dentro de cada cartera. Se conservan las reglas de cálculo y los servicios financieros existentes.
 - Los indicadores, la configuración y las claves de caché se separan por cartera. Los archivos nuevos de marca se almacenan en el disco privado y se sirven tras validar cartera y referencia de configuración.
 - Los comandos programados pasan por una lista permitida y se ejecutan en cada contexto. Los comandos financieros directos exigen contexto. El callback de LabsMobile valida el token y resuelve una notificación inequívoca antes de actualizarla en su cartera. Un identificador ambiguo se rechaza.
@@ -51,7 +53,7 @@ El comando verifica hashes y actualiza referencias de configuración. Conserva l
 
 Estos comandos se validaron únicamente con datos sintéticos. Su uso sobre datos reales requiere autorización específica, copia recuperable, reconciliación y ventana de corte con una sola fuente escritora. La migración optativa no se ejecuta automáticamente con las migraciones normales.
 
-## Evidencia y aceptación
+## Evidencia de la entrega de referencia
 
 La ejecución final con PHP 8.4.7 y PHPUnit 11.5.46 completó 102 pruebas y 603 aserciones tanto en SQLite en memoria como en MariaDB 11.4.13 aislada. Son 86 pruebas originales y 16 nuevas. Ambas ejecuciones terminaron sin fallos. PHPUnit informó siete deprecaciones preexistentes por metadatos en comentarios de LoanLogicTest. La compilación de Vite terminó correctamente.
 
@@ -64,9 +66,9 @@ La ejecución final con PHP 8.4.7 y PHPUnit 11.5.46 completó 102 pruebas y 603 
 
 ## Riesgos y límites
 
-La identidad local aún permite el flujo de acceso existente. En Fase 2 se deberá vincular expresamente a la identidad de Core, evitar eludir el SSO y completar invitaciones y revocación federada. La creación local de carteras y la asignación por ID de usuario son herramientas de desarrollo y requieren el flujo comercial y de identidad antes de abrir el registro.
+La identidad local aún permite el flujo de acceso existente. En Fase 2 se deberá vincular expresamente a la identidad de Core, evitar eludir el SSO y completar invitaciones y revocación federada. La creación local de carteras y la asignación por ID de usuario están desactivadas por defecto y solo se pueden habilitar en local o testing. El alta de producción requiere el flujo comercial y de identidad de Core.
 
-Los estados activos locales no representan cobertura comercial. La suspensión, el bloqueo de escrituras y tareas por impago, la regularización de devengos y el flujo de Checkout se implementarán en fases posteriores. El detalle de préstamo todavía puede efectuar una transición legal para usuarios con permiso de escritura. La futura política comercial debe cubrir también ese camino.
+Los estados activos locales no representan cobertura comercial. La suspensión, el bloqueo de escrituras y tareas por impago, la regularización de devengos y el flujo de Checkout se implementarán en fases posteriores. El detalle de préstamo es de solo lectura. La futura política comercial deberá cubrir las operaciones explícitas y los procesos automáticos.
 
 El proveedor SMS usa credenciales de plataforma configuradas en el entorno. No se han enviado mensajes reales. Antes del corte deben aprobarse la titularidad, el costo y la política de uso del proveedor, además del filtrado de tokens de callback en registros del servidor.
 
