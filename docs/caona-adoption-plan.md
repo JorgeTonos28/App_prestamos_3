@@ -1,5 +1,7 @@
 # Diagnóstico y adopción incremental de Presto en Caona Labs
 
+**Fase 0 cerrada.** Las decisiones aprobadas, el inventario y el contrato propuesto están en [la especificación de Fase 0](caona-phase-0.md). Esta especificación prevalece sobre las propuestas iniciales siguientes.
+
 Fecha de revisión 26 de diciembre de 2026. Base local `main` en `e09cba0`, sincronizada con `origin/main` al revisar. Este documento define una propuesta de trabajo. No autoriza cambios en producción, cobros, DNS ni migraciones de datos reales.
 
 ## 1. Situación observada
