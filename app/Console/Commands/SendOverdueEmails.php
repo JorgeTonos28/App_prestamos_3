@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Log;
 
 class SendOverdueEmails extends Command
 {
+    use \App\Tenancy\RequiresTenant;
+
     /**
      * The name and signature of the console command.
      *

@@ -148,7 +148,7 @@ const statusLabel = (item) => {
             <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                     <h3 class="text-lg font-bold text-surface-800">Estado de LabsMobile</h3>
-                    <p class="mt-1 text-sm text-surface-500">El saldo se consulta automáticamente al abrir esta pestaña y después de cada envío real.</p>
+                    <p class="mt-1 text-sm text-surface-500">{{ provider.balance_visible ? 'El saldo se consulta automáticamente al abrir esta pestaña y después de cada envío real.' : 'El saldo de la cuenta del proveedor se gestiona de forma centralizada.' }}</p>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <span class="rounded-lg border px-3 py-1.5 text-xs font-semibold" :class="provider.enabled ? 'border-success-200 bg-success-50 text-success-700' : 'border-danger-200 bg-danger-50 text-danger-700'">
                             {{ provider.enabled ? 'Proveedor habilitado' : 'Proveedor deshabilitado' }}
@@ -166,7 +166,7 @@ const statusLabel = (item) => {
                 </div>
 
                 <div class="grid min-w-[290px] grid-cols-2 gap-3">
-                    <div class="rounded-xl border border-surface-200 bg-white p-4">
+                    <div v-if="provider.balance_visible" class="rounded-xl border border-surface-200 bg-white p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-surface-500">Saldo</p>
                         <p v-if="provider.balance" class="mt-1 text-xl font-bold tabular-nums text-surface-800">{{ formatNumber(provider.balance.credits, 4) }}</p>
                         <p v-else class="mt-1 text-sm font-semibold text-surface-500">No disponible</p>

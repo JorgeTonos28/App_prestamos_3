@@ -67,6 +67,7 @@ class SmsController extends Controller
 
     public function refreshBalance(LabsMobileSmsService $provider): RedirectResponse
     {
+        abort_if(config('tenancy.enabled'), 403);
         try {
             $balance = $provider->balance();
             Cache::put(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.balance'), [

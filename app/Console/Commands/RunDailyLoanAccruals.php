@@ -11,12 +11,15 @@ use Illuminate\Support\Facades\Log;
 
 class RunDailyLoanAccruals extends Command
 {
+    use \App\Tenancy\RequiresTenant;
+
     protected $signature = 'loans:daily-accrual';
 
     protected $description = 'Runs daily accrual posting and legal-status consistency checks for active loans.';
 
     public function handle(LegalStatusService $legalStatusService, PaymentService $paymentService): int
     {
+        if (!$this->hasRequiredTenant()) return self::FAILURE;
         $asOf = Carbon::now()->startOfDay();
 
         $this->info("Running daily loan consistency checks as of {$asOf->toDateString()}...");

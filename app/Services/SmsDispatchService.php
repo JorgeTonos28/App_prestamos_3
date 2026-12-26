@@ -89,25 +89,28 @@ class SmsDispatchService
     public function dominicanCreditRate(bool $forceRefresh = false): float
     {
         if ($forceRefresh) {
-            Cache::forget('labsmobile.price.DO');
+            Cache::forget(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO'));
         }
 
         try {
             return (float) Cache::remember(
-                'labsmobile.price.DO',
+                app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO'),
                 now()->addHours(6),
                 fn () => $this->provider->countryPrice('DO')
             );
         } catch (Throwable) {
-            return (float) (Cache::get('labsmobile.price.DO') ?? 0);
+            return (float) (Cache::get(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO')) ?? 0);
         }
     }
 
     public function refreshBalanceCacheQuietly(): ?float
     {
+        // Provider balance belongs to the platform account, not an individual tenant.
+        if (config('tenancy.enabled')) return null;
+
         try {
             $balance = $this->provider->balance();
-            Cache::put('labsmobile.balance', [
+            Cache::put(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.balance'), [
                 'credits' => $balance,
                 'checked_at' => now()->toIso8601String(),
             ], now()->addMinutes(10));

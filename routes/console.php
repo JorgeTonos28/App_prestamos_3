@@ -13,13 +13,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command(SendOverdueEmails::class)->dailyAt('08:00');
-// Runs every minute, but SendOverdueSms exits immediately unless the current
-// time matches the administrator-configured overdue_sms_send_time.
-Schedule::command(SendOverdueSms::class)
-    ->everyMinute()
-    ->withoutOverlapping();
-Schedule::command(UpdateLegalLoans::class)->dailyAt('07:30');
-Schedule::command(SendAdminLoanStatusSummary::class)->dailyAt('08:15');
-
-Schedule::command(RunDailyLoanAccruals::class)->dailyAt('01:00');
+Schedule::command('tenants:run loans:send-overdue-emails')->dailyAt('08:00');
+Schedule::command('tenants:run loans:send-overdue-sms')->everyMinute()->withoutOverlapping();
+Schedule::command('tenants:run loans:update-legal-status')->dailyAt('07:30');
+Schedule::command('tenants:run loans:send-admin-status-summary')->dailyAt('08:15');
+Schedule::command('tenants:run loans:daily-accrual')->dailyAt('01:00')->withoutOverlapping();

@@ -26,9 +26,11 @@ class LabsMobileWebhookController extends Controller
             'type' => ['nullable', 'string', 'max:20'],
         ]);
 
-        $notification = SmsNotification::where('provider', 'labsmobile')
+        $query = SmsNotification::query()->withoutGlobalScope(\App\Tenancy\TenantScope::class)->where('provider', 'labsmobile')
             ->where('provider_subid', $validated['subid'])
-            ->first();
+            ->limit(2)->get();
+        abort_if($query->count() > 1, 409);
+        $notification = $query->first();
 
         // LabsMobile can retry callbacks. A missing notification should still
         // receive a 204 so the provider does not keep retrying an unknown subid.
@@ -36,6 +38,16 @@ class LabsMobileWebhookController extends Controller
             return response()->noContent();
         }
 
+        if (config('tenancy.enabled')) {
+            abort_unless($notification->tenant_id, 409);
+            return app(\App\Tenancy\TenantContext::class)->run((int) $notification->tenant_id,
+                fn () => $this->process($notification, $validated));
+        }
+        return $this->process($notification, $validated);
+    }
+
+    private function process(SmsNotification $notification, array $validated): Response
+    {
         $ackLevel = strtolower((string) ($validated['acklevel'] ?? ''));
         $description = strtoupper((string) ($validated['desc'] ?? ''));
         $failed = $validated['status'] === 'ko'
