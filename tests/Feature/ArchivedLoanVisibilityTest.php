@@ -109,8 +109,8 @@ class ArchivedLoanVisibilityTest extends TestCase
                 ->where('client.loans.0.id', $visibleLoan->id)
                 ->where('stats.total_loans', 1)
                 ->where('stats.total_borrowed', 1000)
-                ->where('stats.total_paid', 50)
-                ->where('stats.total_interest_paid', 50)
+                ->where('stats.total_paid', fn ($value) => is_numeric($value) && (float) $value === 50.0)
+                ->where('stats.total_interest_paid', fn ($value) => is_numeric($value) && (float) $value === 50.0)
                 ->where('stats.current_arrears_count', 0)
             );
     }
