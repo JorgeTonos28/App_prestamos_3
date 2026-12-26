@@ -15,7 +15,7 @@ class SettingsController extends Controller
 {
     public function edit(Request $request, SmsDispatchService $smsDispatcher)
     {
-        $settings = Setting::pluck('value', 'key')->all();
+        $settings = \App\Tenancy\TenantSettings::publicValues();
         $tabs = ['general', 'loans', 'legal', 'email', 'sms'];
         $activeTab = in_array($request->input('tab'), $tabs, true)
             ? $request->input('tab')
@@ -30,7 +30,7 @@ class SettingsController extends Controller
             'sms_search' => ['nullable', 'string', 'max:150'],
             'sms_from' => ['nullable', 'date'],
             'sms_to' => $smsToRules,
-            'sms_status' => ['nullable', 'in:pending,simulated,accepted,delivered,failed'],
+            'sms_status' => ['nullable', 'in:pending,simulated,accepted,delivered,failed,unknown'],
             'sms_source' => ['nullable', 'in:manual,overdue'],
         ]);
 
@@ -46,7 +46,7 @@ class SettingsController extends Controller
         $creditRate = $providerConfigured
             ? $smsDispatcher->dominicanCreditRate()
             : 0.0;
-        $costPerCreditDop = max(0, (float) ($settings['sms_cost_per_credit'] ?? 0));
+        $costPerCreditDop = \App\Services\SmsTariff::costPerCredit();
 
         $smsQuery = SmsNotification::query()
             ->with([
@@ -121,12 +121,9 @@ class SettingsController extends Controller
             $notification->setAttribute('display_credits', $displayCredits);
             $notification->setAttribute('display_cost_dop', round($displayCredits * $costPerCreditDop, 4));
             $notification->setAttribute('sms_count', (int) $notification->segment_count);
-            $notification->setAttribute(
-                'delivery_diagnostic',
-                $notification->delivery_details['diagnostic']
-                    ?? $notification->error_message
-                    ?? null
-            );
+            foreach (\App\Services\SmsDeliveryPresentation::values($notification->status, $notification->delivery_details ?? []) as $key => $value) {
+                $notification->setAttribute($key, $value);
+            }
 
             return $notification;
         });
@@ -137,9 +134,11 @@ class SettingsController extends Controller
         return Inertia::render('Settings/Edit', [
             'settings' => [
                 ...$settings,
+                ...(config('tenancy.enabled') ? ['email_sender_address' => config('mail.from.address')] : []),
                 'sms_cost_currency' => 'DOP',
             ],
             'activeTab' => $activeTab,
+            'platformManagedSender' => (bool) config('tenancy.enabled'),
             'clients' => Client::query()
                 ->whereNotNull('phone')
                 ->orderBy('first_name')
@@ -158,7 +157,8 @@ class SettingsController extends Controller
                 'enabled' => (bool) config('services.labsmobile.enabled', false),
                 'configured' => $providerConfigured,
                 'test_mode' => (bool) config('services.labsmobile.test_mode', true),
-                'balance' => Cache::get('labsmobile.balance'),
+                'balance_visible' => !config('tenancy.enabled'),
+                'balance' => config('tenancy.enabled') ? null : Cache::get(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.balance')),
                 'credit_rate' => $creditRate,
                 'cost_per_credit_dop' => $costPerCreditDop,
                 'ack_configured' => $ackUrl !== '' && $webhookToken !== '',
@@ -169,10 +169,17 @@ class SettingsController extends Controller
 
     public function update(Request $request)
     {
+        if (config('tenancy.enabled')) {
+            foreach ($request->keys() as $key) {
+                abort_if($key === 'email_sender_address', 422, 'El remitente se administra en la plataforma.');
+                abort_if(str_starts_with($key, 'sms_cost_') || str_starts_with($key, 'labsmobile_')
+                    || str_starts_with($key, 'provider_'), 422, 'Parámetro de plataforma no editable.');
+            }
+        }
         $validated = $request->validate([
             'app_name' => 'nullable|string|max:255',
-            'logo' => 'nullable|image|max:1024',
-            'dark_logo' => 'nullable|image|max:1024',
+            'logo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:1024',
+            'dark_logo' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:1024',
             'favicon' => 'nullable|image|mimes:ico,png|max:512',
             'email_sender_name' => 'nullable|string|max:255',
             'email_sender_address' => 'nullable|email|max:255',
@@ -183,7 +190,6 @@ class SettingsController extends Controller
             'overdue_sms_start_day' => 'nullable|integer|min:1|max:365',
             'overdue_sms_interval_days' => 'nullable|integer|min:1|max:365',
             'overdue_sms_body' => 'nullable|string|max:1000',
-            'sms_cost_per_credit' => 'nullable|numeric|min:0|max:999999',
             'sidebar_logo_height' => 'nullable|integer|min:20|max:120',
             'color_theme' => 'nullable|in:default,carolina,pinky',
             'butterfly_enabled' => 'nullable|boolean',
@@ -249,7 +255,6 @@ class SettingsController extends Controller
             'overdue_sms_start_day',
             'overdue_sms_interval_days',
             'overdue_sms_body',
-            'sms_cost_per_credit',
         ];
         foreach ($smsKeys as $key) {
             if ($request->has($key)) {
@@ -317,18 +322,18 @@ class SettingsController extends Controller
         }
 
         if ($request->hasFile('logo')) {
-            $path = $request->file('logo')->store('settings', 'public');
-            Setting::updateOrCreate(['key' => 'logo_path'], ['value' => Storage::url($path)]);
+            $path = \App\Tenancy\TenantFiles::store($request->file('logo'));
+            Setting::updateOrCreate(['key' => 'logo_path'], ['value' => $path]);
         }
 
         if ($request->hasFile('dark_logo')) {
-            $path = $request->file('dark_logo')->store('settings', 'public');
-            Setting::updateOrCreate(['key' => 'dark_logo_path'], ['value' => Storage::url($path)]);
+            $path = \App\Tenancy\TenantFiles::store($request->file('dark_logo'));
+            Setting::updateOrCreate(['key' => 'dark_logo_path'], ['value' => $path]);
         }
 
         if ($request->hasFile('favicon')) {
-            $path = $request->file('favicon')->store('settings', 'public');
-            Setting::updateOrCreate(['key' => 'favicon_path'], ['value' => Storage::url($path)]);
+            $path = \App\Tenancy\TenantFiles::store($request->file('favicon'));
+            Setting::updateOrCreate(['key' => 'favicon_path'], ['value' => $path]);
         }
 
         return redirect()->back()->with('success', 'Configuración actualizada correctamente.');

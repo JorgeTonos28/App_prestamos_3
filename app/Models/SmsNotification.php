@@ -6,7 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class SmsNotification extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
     protected $guarded = [];
+    protected $hidden = ['provider_response', 'delivery_details', 'error_message'];
 
     protected $casts = [
         'sent_at' => 'datetime',

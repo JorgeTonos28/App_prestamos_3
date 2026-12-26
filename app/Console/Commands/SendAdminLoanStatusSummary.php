@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Log;
 
 class SendAdminLoanStatusSummary extends Command
 {
+    use \App\Tenancy\RequiresTenant;
+
     /**
      * The name and signature of the console command.
      *
@@ -28,6 +30,11 @@ class SendAdminLoanStatusSummary extends Command
 
     public function handle(ArrearsCalculator $calculator): int
     {
+        if (!$this->hasRequiredTenant()) return self::FAILURE;
+        if (config('tenancy.enabled')) {
+            \App\Jobs\DeliverTenantEmail::dispatch(app(\App\Tenancy\TenantContext::class)->requireId(), 'summary')->afterCommit();
+            return Command::SUCCESS;
+        }
         $adminEmail = Setting::where('key', 'admin_notification_email')->value('value');
 
         if (!$adminEmail) {

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Payment extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
     use HasFactory;
 
     protected $guarded = [];

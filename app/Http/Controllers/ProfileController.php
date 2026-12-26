@@ -51,6 +51,12 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if (\App\Models\TenantMembership::where('user_id', $user->id)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'password' => 'La cuenta tiene membresías históricas. La eliminación requiere un procedimiento administrativo.',
+            ]);
+        }
+
         Auth::logout();
 
         $user->delete();

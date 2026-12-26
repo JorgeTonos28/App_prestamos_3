@@ -12,12 +12,11 @@ class LabsMobileWebhookController extends Controller
     public function delivery(Request $request): Response
     {
         $expectedToken = trim((string) config('services.labsmobile.webhook_token'));
-        $providedToken = (string) $request->query('token');
-
-        abort_if($expectedToken === '' || ! hash_equals($expectedToken, $providedToken), 403);
+        $providedToken = $request->query('token');
+        abort_unless($expectedToken !== '' && is_string($providedToken) && hash_equals($expectedToken, $providedToken), 403);
 
         $validated = $request->validate([
-            'subid' => ['required', 'string', 'max:100'],
+            'subid' => ['required', 'string', 'max:255'],
             'acklevel' => ['nullable', 'string', 'max:30'],
             'status' => ['required', 'in:ok,ko'],
             'desc' => ['nullable', 'string', 'max:100'],
@@ -26,14 +25,42 @@ class LabsMobileWebhookController extends Controller
             'type' => ['nullable', 'string', 'max:20'],
         ]);
 
-        $notification = SmsNotification::where('provider', 'labsmobile')
-            ->where('provider_subid', $validated['subid'])
-            ->first();
+        // The sole unscoped lookup runs after provider authentication.
+        $matches = SmsNotification::query()->withoutGlobalScope(\App\Tenancy\TenantScope::class)
+            ->where('provider', 'labsmobile')->where('provider_subid', $validated['subid'])
+            ->limit(2)->get(['id', 'tenant_id', 'provider_subid']);
+        abort_if($matches->count() > 1, 409);
+        $match = $matches->first();
+        if (!$match) return response()->noContent();
+        abort_unless(hash_equals((string) $match->provider_subid, $validated['subid']), 409);
 
-        // LabsMobile can retry callbacks. A missing notification should still
-        // receive a 204 so the provider does not keep retrying an unknown subid.
-        if (! $notification) {
-            return response()->noContent();
+        $apply = fn () => \Illuminate\Support\Facades\DB::transaction(function () use ($match, $validated) {
+            $notification = SmsNotification::query()->lockForUpdate()->findOrFail($match->id);
+            abort_unless($notification->provider === 'labsmobile'
+                && hash_equals((string) $notification->provider_subid, $validated['subid']), 409);
+            return $this->process($notification, $validated);
+        });
+        if (config('tenancy.enabled')) {
+            abort_unless($match->tenant_id && \App\Models\Tenant::whereKey($match->tenant_id)
+                ->where('status', 'active')->exists(), 409);
+            return app(\App\Tenancy\TenantContext::class)->run((int) $match->tenant_id, $apply);
+        }
+        return $apply();
+    }
+
+    private function process(SmsNotification $notification, array $validated): Response
+    {
+        if (!empty($validated['msisdn'])) {
+            $digits = static fn ($value) => substr(preg_replace('/\D+/', '', (string) $value), -10);
+            abort_unless($digits($validated['msisdn']) === $digits($notification->phone), 409);
+        }
+        $eventKey = $this->eventKey($validated);
+        $currentDetails = is_array($notification->delivery_details) ? $notification->delivery_details : [];
+        $events = is_array($currentDetails['events'] ?? null) ? $currentDetails['events'] : [];
+        foreach ($events as $previous) {
+            if (!is_array($previous)) continue;
+            $original = array_intersect_key($previous, array_flip(['subid', 'acklevel', 'status', 'desc', 'timestamp', 'msisdn', 'type']));
+            if (($previous['event_key'] ?? $this->eventKey($original)) === $eventKey) return response()->noContent();
         }
 
         $ackLevel = strtolower((string) ($validated['acklevel'] ?? ''));
@@ -55,14 +82,9 @@ class LabsMobileWebhookController extends Controller
             $nextStatus = $failed ? 'failed' : ($delivered ? 'delivered' : 'accepted');
         }
 
-        $currentDetails = is_array($notification->delivery_details)
-            ? $notification->delivery_details
-            : [];
-        $events = isset($currentDetails['events']) && is_array($currentDetails['events'])
-            ? $currentDetails['events']
-            : [];
         $event = [
             ...$validated,
+            'event_key' => $eventKey,
             'diagnostic' => $this->diagnosticMessage($description, $ackLevel),
             'received_at' => now()->toIso8601String(),
         ];
@@ -74,7 +96,7 @@ class LabsMobileWebhookController extends Controller
             'delivered_at' => $delivered
                 ? $this->providerTimestamp($validated['timestamp'] ?? null)
                 : $notification->delivered_at,
-            'error_message' => $failed ? $this->diagnosticMessage($description, $ackLevel) : null,
+            'error_message' => $nextStatus === 'delivered' ? null : ($failed ? $this->diagnosticMessage($description, $ackLevel) : null),
             'delivery_details' => [
                 ...$event,
                 'events' => $events,
@@ -82,6 +104,12 @@ class LabsMobileWebhookController extends Controller
         ]);
 
         return response()->noContent();
+    }
+
+    private function eventKey(array $event): string
+    {
+        ksort($event);
+        return hash('sha256', json_encode($event, JSON_THROW_ON_ERROR));
     }
 
     private function providerTimestamp(?string $timestamp): Carbon

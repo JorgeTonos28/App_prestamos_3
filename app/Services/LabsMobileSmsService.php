@@ -43,25 +43,29 @@ class LabsMobileSmsService
             $response = Http::withBasicAuth($username, $token)
                 ->acceptJson()
                 ->asJson()
+                ->withoutRedirecting()
                 ->timeout(20)
-                ->retry(2, 500)
                 ->post((string) config('services.labsmobile.endpoint'), $payload);
         } catch (ConnectionException $e) {
-            throw new RuntimeException('Could not connect to LabsMobile.', previous: $e);
+            throw new SmsDeliveryUncertain('La entrega no pudo confirmarse. Revisa el proveedor antes de reenviar.', previous: $e);
         }
 
-        if (! $response->successful()) {
-            throw new RuntimeException('LabsMobile HTTP error '.$response->status().': '.$response->body());
+        if ($response->serverError() || $response->status() === 408 || $response->redirect()) {
+            throw new SmsDeliveryUncertain('El proveedor no confirmó la entrega. Revisa antes de reenviar.');
         }
+        if (! $response->successful()) throw new RuntimeException('LabsMobile rechazó la solicitud.');
 
         $data = $response->json();
-        $code = (string) ($data['code'] ?? '');
-
-        if ($code !== '0') {
-            throw new RuntimeException('LabsMobile rejected the SMS (code '.$code.'): '.($data['message'] ?? 'Unknown error'));
+        if (!is_array($data) || !array_key_exists('code', $data)) {
+            throw new SmsDeliveryUncertain('Respuesta del proveedor no verificable.');
         }
-
-        return is_array($data) ? $data : [];
+        $code = (string) $data['code'];
+        if ($code !== '0') throw new RuntimeException('LabsMobile rechazó el SMS.');
+        $subid = $data['subid'] ?? null;
+        if (!is_string($subid) || $subid === '' || strlen($subid) > 255) {
+            throw new SmsDeliveryUncertain('El proveedor aceptó el SMS sin una referencia verificable.');
+        }
+        return ['code' => $code, 'subid' => $subid];
     }
 
     public function balance(): float
@@ -79,7 +83,7 @@ class LabsMobileSmsService
         }
 
         if (! $response->successful()) {
-            throw new RuntimeException('LabsMobile HTTP error '.$response->status().': '.$response->body());
+            throw new RuntimeException('LabsMobile HTTP error '.$response->status().'.');
         }
 
         $data = $response->json();
@@ -110,7 +114,7 @@ class LabsMobileSmsService
         }
 
         if (! $response->successful()) {
-            throw new RuntimeException('LabsMobile HTTP error '.$response->status().': '.$response->body());
+            throw new RuntimeException('LabsMobile HTTP error '.$response->status().'.');
         }
 
         $data = $response->json();
@@ -118,8 +122,7 @@ class LabsMobileSmsService
 
         if (! is_numeric($rate)) {
             $code = is_array($data) ? ($data['code'] ?? null) : null;
-            $message = is_array($data) ? ($data['message'] ?? null) : null;
-            $detail = $code ? " (code {$code}: {$message})" : '';
+            $detail = is_numeric($code) ? " (code {$code})" : '';
             throw new RuntimeException("LabsMobile did not return a valid {$country} price{$detail}.");
         }
 

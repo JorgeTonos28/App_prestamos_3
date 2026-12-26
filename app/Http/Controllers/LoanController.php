@@ -103,6 +103,9 @@ class LoanController extends Controller
         $consolidationData = null;
 
         if ($consolidationIds) {
+            if (config('tenancy.enabled')) {
+                \Illuminate\Support\Facades\Gate::authorize('access', [$request->attributes->get('tenant_membership'), 'loans.consolidate']);
+            }
             $ids = explode(',', $consolidationIds);
             $loans = Loan::with('payments')->whereIn('id', $ids)->get();
 
@@ -145,7 +148,7 @@ class LoanController extends Controller
     public function store(Request $request, InstallmentCalculator $calculator, PaymentService $paymentService, AmortizationService $amortizationService, InterestEngine $interestEngine, LegalStatusService $legalStatusService)
     {
         $validated = $request->validate([
-            'client_id' => 'required|exists:clients,id',
+            'client_id' => ['required', \App\Tenancy\TenantRules::exists('clients')],
             'start_date' => 'required|date',
             'principal_initial' => 'required|numeric|min:1',
             'modality' => 'required|in:daily,weekly,biweekly,monthly',
@@ -187,8 +190,23 @@ class LoanController extends Controller
 
             // Consolidation params
             'consolidation_loan_ids' => 'nullable|array',
-            'consolidation_loan_ids.*' => 'exists:loans,id'
+            'consolidation_loan_ids.*' => [\App\Tenancy\TenantRules::exists('loans')]
         ]);
+
+        if (config('tenancy.enabled')) {
+            $membership = $request->attributes->get('tenant_membership');
+            if (!empty($validated['consolidation_loan_ids'])) {
+                \Illuminate\Support\Facades\Gate::authorize('access', [$membership, 'loans.consolidate']);
+            }
+            if (!empty($validated['historical_payments'])) {
+                \Illuminate\Support\Facades\Gate::authorize('access', [$membership, 'payments.record']);
+            }
+            $legalFields = ['legal_fee_enabled', 'legal_fee_amount', 'legal_fee_financed', 'legal_auto_enabled',
+                'legal_days_overdue_threshold', 'legal_entry_fee_amount'];
+            if (array_intersect($legalFields, array_keys($validated))) {
+                \Illuminate\Support\Facades\Gate::authorize('access', [$membership, 'legal.configure']);
+            }
+        }
 
         try {
             return DB::transaction(function () use ($validated, $calculator, $paymentService, $amortizationService, $interestEngine, $legalStatusService) {
@@ -483,16 +501,18 @@ class LoanController extends Controller
                 throw $e;
             }
 
-            Log::error("Error creating loan: " . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            Log::error('Loan creation failed.', [
+                'tenant_id' => app(\App\Tenancy\TenantContext::class)->id(), 'exception_type' => $e::class,
+            ]);
             throw ValidationException::withMessages([
-                'notes' => 'Error del servidor al crear prÃ©stamo: ' . $e->getMessage()
+                'notes' => 'No se pudo crear el préstamo. Revisa los datos o consulta al administrador.',
             ]);
         }
     }
 
-    public function show(Loan $loan, InterestEngine $interestEngine, AmortizationService $amortizationService, LegalStatusService $legalStatusService)
+    public function show(Loan $loan, InterestEngine $interestEngine, AmortizationService $amortizationService)
     {
-        $legalStatusService->moveToLegalIfNeeded($loan->fresh(), now());
+        // Legal transitions are handled by the scheduled task and explicit financial actions.
         $loan = $loan->fresh();
 
         $loan->load(['client', 'ledgerEntries', 'openAdjustment.openedBy']);
@@ -900,7 +920,7 @@ class LoanController extends Controller
     {
         $validated = $request->validate([
             'loan_ids' => 'required|array|min:1',
-            'loan_ids.*' => 'integer|exists:loans,id',
+            'loan_ids.*' => ['integer', \App\Tenancy\TenantRules::exists('loans')],
             'source_tab' => 'nullable|in:closed,cancelled',
         ]);
 

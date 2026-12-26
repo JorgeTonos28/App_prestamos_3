@@ -1,20 +1,22 @@
 <?php
 
-use App\Models\Setting;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Migrations\Migration;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Setting::firstOrCreate(
-            ['key' => 'overdue_sms_start_day'],
-            ['value' => '1'],
-        );
+        DB::table('settings')->insertOrIgnore([
+            'key' => 'overdue_sms_start_day',
+            'value' => '1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     public function down(): void
     {
-        Setting::where('key', 'overdue_sms_start_day')->delete();
+        DB::table('settings')->where('key', 'overdue_sms_start_day')->delete();
     }
 };

@@ -25,13 +25,18 @@ class SmsDispatchService
         $profile = $this->provider->messageProfile($message);
         $isTest = (bool) config('services.labsmobile.test_mode', true);
         $creditRate = $isTest ? 0.0 : $this->dominicanCreditRate();
-        $costPerCreditDop = max(0, (float) (Setting::where('key', 'sms_cost_per_credit')->value('value') ?? 0));
+        $costPerCreditDop = SmsTariff::costPerCredit();
         $creditsUsed = $isTest ? 0.0 : round($profile['segments'] * $creditRate, 4);
         $estimatedCost = round($creditsUsed * $costPerCreditDop, 4);
         $ackRequested = $this->provider->deliveryAckUrl() !== null;
 
         $notification = DB::transaction(function () use ($client, $loan, $message, $source, $sentBy, $profile, $creditsUsed, $estimatedCost, $ackRequested) {
-            Client::query()->whereKey($client->id)->lockForUpdate()->first();
+            Client::query()->whereKey($client->id)->lockForUpdate()->firstOrFail();
+            if ($source === 'overdue' && SmsNotification::where('client_id', $client->id)
+                ->where('provider', 'labsmobile')->where('source', 'overdue')
+                ->whereDate('notification_date', today())->exists()) {
+                throw new DuplicateOverdueSms('An overdue notification already exists for today.');
+            }
 
             $resolvedSequence = ((int) SmsNotification::where('client_id', $client->id)
                 ->where('provider', 'labsmobile')
@@ -75,9 +80,14 @@ class SmsDispatchService
                 $this->refreshBalanceCacheQuietly();
             }
         } catch (Throwable $e) {
+            $uncertain = $e instanceof SmsDeliveryUncertain || $e instanceof \Illuminate\Database\UniqueConstraintViolationException;
+            // A failed save may leave the provider reference dirty in memory.
+            $notification->refresh();
             $notification->update([
-                'status' => 'failed',
-                'error_message' => $e->getMessage(),
+                'status' => $uncertain ? 'unknown' : 'failed',
+                'error_message' => $uncertain
+                    ? 'Entrega sin confirmar. Revisa el proveedor antes de reenviar.'
+                    : 'No se pudo confirmar el envío con el proveedor.',
             ]);
 
             throw $e;
@@ -89,25 +99,28 @@ class SmsDispatchService
     public function dominicanCreditRate(bool $forceRefresh = false): float
     {
         if ($forceRefresh) {
-            Cache::forget('labsmobile.price.DO');
+            Cache::forget(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO'));
         }
 
         try {
             return (float) Cache::remember(
-                'labsmobile.price.DO',
+                app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO'),
                 now()->addHours(6),
                 fn () => $this->provider->countryPrice('DO')
             );
         } catch (Throwable) {
-            return (float) (Cache::get('labsmobile.price.DO') ?? 0);
+            return (float) (Cache::get(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO')) ?? 0);
         }
     }
 
     public function refreshBalanceCacheQuietly(): ?float
     {
+        // Provider balance belongs to the platform account, not an individual tenant.
+        if (config('tenancy.enabled')) return null;
+
         try {
             $balance = $this->provider->balance();
-            Cache::put('labsmobile.balance', [
+            Cache::put(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.balance'), [
                 'credits' => $balance,
                 'checked_at' => now()->toIso8601String(),
             ], now()->addMinutes(10));

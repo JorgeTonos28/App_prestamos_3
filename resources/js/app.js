@@ -1,5 +1,6 @@
 import '../css/app.css';
 import './bootstrap';
+import { setTenantPublicId } from './tenant-intent';
 
 import { createInertiaApp, usePage } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
@@ -29,6 +30,8 @@ createInertiaApp({
         const Root = {
             setup() {
                 const page = usePage();
+
+                watch(() => page.props?.tenantPublicId, setTenantPublicId, { immediate: true });
 
                 watch(
                     () => page.props?.settings?.color_theme,

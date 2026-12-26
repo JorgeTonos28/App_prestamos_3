@@ -23,8 +23,8 @@ class SmsController extends Controller
         }
 
         $validated = $request->validate([
-            'client_id' => ['required', 'integer', 'exists:clients,id'],
-            'loan_id' => ['nullable', 'integer', 'exists:loans,id'],
+            'client_id' => ['required', 'integer', \App\Tenancy\TenantRules::exists('clients')],
+            'loan_id' => ['nullable', 'integer', \App\Tenancy\TenantRules::exists('loans')],
             'message' => ['required', 'string', 'max:1000'],
         ]);
 
@@ -51,7 +51,10 @@ class SmsController extends Controller
                 $request->user(),
             );
         } catch (Throwable $e) {
-            report($e);
+            \Illuminate\Support\Facades\Log::warning('SMS dispatch failed', [
+                'tenant_id' => app(\App\Tenancy\TenantContext::class)->id(),
+                'exception_type' => $e::class,
+            ]);
 
             throw ValidationException::withMessages([
                 'message' => 'No se pudo enviar el SMS. Revisa el historial para ver el detalle del proveedor.',
@@ -67,14 +70,15 @@ class SmsController extends Controller
 
     public function refreshBalance(LabsMobileSmsService $provider): RedirectResponse
     {
+        abort_if(config('tenancy.enabled'), 403);
         try {
             $balance = $provider->balance();
-            Cache::put('labsmobile.balance', [
+            Cache::put(app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.balance'), [
                 'credits' => $balance,
                 'checked_at' => now()->toIso8601String(),
             ], now()->addMinutes(10));
         } catch (Throwable $e) {
-            return redirect()->back()->with('error', 'No se pudo consultar el saldo de LabsMobile: '.$e->getMessage());
+            return redirect()->back()->with('error', 'No se pudo consultar el saldo de LabsMobile.');
         }
 
         return redirect()->back()->with('success', 'Saldo de LabsMobile actualizado.');

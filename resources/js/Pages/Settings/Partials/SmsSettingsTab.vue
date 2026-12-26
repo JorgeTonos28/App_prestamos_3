@@ -38,6 +38,7 @@ const filterForm = reactive({
 });
 
 const statusLabels = {
+    unknown: 'Entrega sin confirmar',
     pending: 'Pendiente',
     simulated: 'Simulado',
     accepted: 'Aceptado · sin confirmar',
@@ -111,14 +112,12 @@ const templateProfile = computed(() => {
 const templateCredits = computed(() => props.provider.test_mode
     ? 0
     : templateProfile.value.segments * Number(props.provider.credit_rate || 0));
-const templateCost = computed(() => templateCredits.value * Number(props.form.sms_cost_per_credit || 0));
+const templateCost = computed(() => templateCredits.value * Number(props.provider.cost_per_credit_dop || 0));
 
 const ackIsActive = computed(() => props.provider.ack_configured && props.provider.ack_https);
 
 const ackDescription = (item) => {
-    const diagnostic = item.delivery_diagnostic
-        || item.delivery_details?.diagnostic
-        || item.error_message;
+    const diagnostic = item.delivery_diagnostic;
 
     if (diagnostic) {
         return diagnostic;
@@ -134,7 +133,7 @@ const ackDescription = (item) => {
 };
 
 const statusLabel = (item) => {
-    if (item.status === 'accepted' && item.delivery_details?.acklevel === 'operator') {
+    if (item.status === 'accepted' && item.delivery_ack_level === 'operator') {
         return 'Aceptado por operador';
     }
 
@@ -148,7 +147,7 @@ const statusLabel = (item) => {
             <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                     <h3 class="text-lg font-bold text-surface-800">Estado de LabsMobile</h3>
-                    <p class="mt-1 text-sm text-surface-500">El saldo se consulta automáticamente al abrir esta pestaña y después de cada envío real.</p>
+                    <p class="mt-1 text-sm text-surface-500">{{ provider.balance_visible ? 'El saldo se consulta automáticamente al abrir esta pestaña y después de cada envío real.' : 'El saldo de la cuenta del proveedor se gestiona de forma centralizada.' }}</p>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <span class="rounded-lg border px-3 py-1.5 text-xs font-semibold" :class="provider.enabled ? 'border-success-200 bg-success-50 text-success-700' : 'border-danger-200 bg-danger-50 text-danger-700'">
                             {{ provider.enabled ? 'Proveedor habilitado' : 'Proveedor deshabilitado' }}
@@ -166,7 +165,7 @@ const statusLabel = (item) => {
                 </div>
 
                 <div class="grid min-w-[290px] grid-cols-2 gap-3">
-                    <div class="rounded-xl border border-surface-200 bg-white p-4">
+                    <div v-if="provider.balance_visible" class="rounded-xl border border-surface-200 bg-white p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-surface-500">Saldo</p>
                         <p v-if="provider.balance" class="mt-1 text-xl font-bold tabular-nums text-surface-800">{{ formatNumber(provider.balance.credits, 4) }}</p>
                         <p v-else class="mt-1 text-sm font-semibold text-surface-500">No disponible</p>
@@ -375,15 +374,13 @@ const statusLabel = (item) => {
                         <span>{{ templateProfile.characters }} caracteres</span>
                         <span>{{ templateProfile.unicode ? 'Unicode' : 'GSM' }}</span>
                         <span v-if="!provider.test_mode && provider.credit_rate > 0">≈ {{ formatNumber(templateCredits, 4) }} créditos</span>
-                        <span v-if="!provider.test_mode && provider.credit_rate > 0 && Number(form.sms_cost_per_credit || 0) > 0">≈ {{ formatDop(templateCost) }}</span>
+                        <span v-if="!provider.test_mode && provider.credit_rate > 0 && Number(provider.cost_per_credit_dop || 0) > 0">≈ {{ formatDop(templateCost) }}</span>
                     </div>
                     <p class="mt-2 text-xs text-primary-700">Es una referencia: la longitud final puede variar al sustituir nombre, monto y días de atraso.</p>
                 </div>
 
                 <div class="space-y-2 border-t border-surface-100 pt-5">
-                    <Label for="sms_cost_per_credit">Costo efectivo de 1 crédito LabsMobile (RD$)</Label>
-                    <Input id="sms_cost_per_credit" v-model="form.sms_cost_per_credit" type="number" min="0" step="0.0001" class="max-w-xs" />
-                    <p class="text-xs text-surface-500">LabsMobile informa cuántos créditos consume un SMS a RD; este valor convierte esos créditos al costo real de tu paquete en pesos dominicanos.</p>
+                    <p class="text-xs text-surface-500">El costo del crédito lo administra la plataforma. Estimación por crédito en RD$: {{ formatDop(provider.cost_per_credit_dop) }}.</p>
                 </div>
 
                 <div class="flex justify-end gap-2 border-t border-surface-100 pt-5">
@@ -405,8 +402,8 @@ const statusLabel = (item) => {
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Referencia LabsMobile</p><p class="mt-1 break-all font-mono">{{ selectedDetail.provider_subid || '-' }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Código API</p><p class="mt-1 font-mono">{{ selectedDetail.api_code || '-' }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Seguimiento ACK</p><p class="mt-1">{{ selectedDetail.ack_requested ? 'Solicitado al enviar' : 'No solicitado' }}</p></div>
-                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK level</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_details?.acklevel || '-' }}</p></div>
-                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK estado</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_details?.desc || '-' }}</p></div>
+                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK level</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_ack_level || '-' }}</p></div>
+                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK estado</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_code || '-' }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Aceptado/enviado</p><p class="mt-1">{{ formatDateTime(selectedDetail.sent_at) }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Entregado</p><p class="mt-1">{{ formatDateTime(selectedDetail.delivered_at) }}</p></div>
                 </div>
@@ -414,10 +411,6 @@ const statusLabel = (item) => {
                     <p class="text-xs font-semibold uppercase tracking-wide text-surface-500">Diagnóstico</p>
                     <p class="mt-1 text-sm" :class="selectedDetail.status === 'failed' ? 'text-danger-700' : 'text-surface-700'">{{ ackDescription(selectedDetail) || 'Todavía no hay confirmación ACK.' }}</p>
                 </div>
-                <details class="rounded-xl border border-surface-200 p-4">
-                    <summary class="cursor-pointer text-sm font-semibold text-surface-700">Ver datos técnicos</summary>
-                    <pre class="mt-3 max-h-56 overflow-auto whitespace-pre-wrap break-all text-xs text-surface-600">{{ JSON.stringify({ provider_response: selectedDetail.provider_response, delivery_details: selectedDetail.delivery_details }, null, 2) }}</pre>
-                </details>
                 <div class="flex justify-end"><Button type="button" variant="outline" class="rounded-xl" @click="selectedDetail = null">Cerrar</Button></div>
             </div>
         </Modal>

@@ -16,6 +16,10 @@ class SendLabsMobileTestSms extends Command
 
     public function handle(LabsMobileSmsService $sms): int
     {
+        if (config('tenancy.enabled')) {
+            $this->error('Unscoped provider tests are disabled in multi-tenant mode.');
+            return self::FAILURE;
+        }
         if (! config('services.labsmobile.test_mode', true)) {
             $this->error('Refusing to send: LABSMOBILE_TEST_MODE must be true for this command.');
 

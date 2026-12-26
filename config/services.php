@@ -43,6 +43,7 @@ return [
         'balance_endpoint' => env('LABSMOBILE_BALANCE_ENDPOINT', 'https://api.labsmobile.com/json/balance'),
         'prices_endpoint' => env('LABSMOBILE_PRICES_ENDPOINT', 'https://api.labsmobile.com/json/prices'),
         'test_mode' => env('LABSMOBILE_TEST_MODE', true),
+        'cost_per_credit_dop' => env('LABSMOBILE_COST_PER_CREDIT_DOP', 0),
         'ack_url' => env('LABSMOBILE_ACK_URL'),
         'webhook_token' => env('LABSMOBILE_WEBHOOK_TOKEN'),
     ],

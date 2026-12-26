@@ -8,6 +8,7 @@ use App\Models\User;
 
 class LoanAdjustment extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
     use HasFactory;
 
     protected $guarded = [];

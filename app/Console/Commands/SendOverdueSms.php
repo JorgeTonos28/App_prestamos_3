@@ -14,12 +14,15 @@ use Throwable;
 
 class SendOverdueSms extends Command
 {
+    use \App\Tenancy\RequiresTenant;
+
     protected $signature = 'loans:send-overdue-sms {--dry-run : Calculate recipients and messages without calling LabsMobile} {--force : Ignore configured send time for manual execution}';
 
     protected $description = 'Sends configurable SMS reminders to clients with overdue active loans';
 
     public function handle(ArrearsCalculator $calculator, SmsDispatchService $dispatcher): int
     {
+        if (!$this->hasRequiredTenant()) return self::FAILURE;
         if (! config('services.labsmobile.enabled', false)) {
             $this->warn('LabsMobile SMS is disabled. Set LABSMOBILE_ENABLED=true to enable this command.');
 
@@ -111,7 +114,7 @@ class SendOverdueSms extends Command
             );
 
             if ($this->option('dry-run')) {
-                $this->line("{$client->first_name} {$client->last_name} | {$client->phone} | {$message}");
+                $skipped++;
 
                 continue;
             }
@@ -125,10 +128,12 @@ class SendOverdueSms extends Command
                     null,
                 );
                 $sent++;
+            } catch (\App\Services\DuplicateOverdueSms) {
+                $skipped++;
             } catch (Throwable $e) {
                 Log::error('Failed to send overdue SMS', [
                     'client_id' => $client->id,
-                    'error' => $e->getMessage(),
+                    'exception_type' => $e::class,
                 ]);
                 $failed++;
             }

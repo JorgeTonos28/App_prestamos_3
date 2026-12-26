@@ -17,11 +17,11 @@ return new class extends Migration
         // This is a best-effort heuristic since we didn't link them explicitly before.
         // We match by: loan_id, amount, occurred_at (date)
 
-        $payments = Payment::all();
+        $payments = Payment::withoutGlobalScopes()->get();
 
         foreach ($payments as $payment) {
             // Find a ledger entry that matches this payment AND hasn't been linked yet
-            $ledgerEntry = LoanLedgerEntry::where('loan_id', $payment->loan_id)
+            $ledgerEntry = LoanLedgerEntry::withoutGlobalScopes()->where('loan_id', $payment->loan_id)
                 ->where('type', 'payment')
                 ->where('amount', $payment->amount)
                 ->whereDate('occurred_at', $payment->paid_at->toDateString())
@@ -36,7 +36,7 @@ return new class extends Migration
                 $meta = $ledgerEntry->meta ?? [];
                 $meta['payment_id'] = $payment->id;
                 $ledgerEntry->meta = $meta;
-                $ledgerEntry->save();
+                $ledgerEntry->saveQuietly();
             }
         }
     }

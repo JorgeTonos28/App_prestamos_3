@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
+use App\Models\Payment;
 use App\Models\LoanLedgerEntry;
 use App\Services\ArrearsCalculator;
 use Illuminate\Http\Request;
@@ -60,7 +61,7 @@ class ClientController extends Controller
                 'required',
                 'string',
                 'max:30',
-                'unique:clients',
+                Rule::unique('clients', 'national_id')->where('tenant_id', app(\App\Tenancy\TenantContext::class)->id()),
                 Rule::when(
                     $request->input('document_type') === 'cedula',
                     ['regex:/^\d{3}-\d{7}-\d{1}$/']
@@ -134,7 +135,7 @@ class ClientController extends Controller
             'completed_loans' => $client->loans->where('status', 'closed')->count(),
             'total_paid' => $loanIds->isEmpty()
                 ? 0
-                : DB::table('payments')
+                : Payment::query()
                     ->where('client_id', $client->id)
                     ->whereIn('loan_id', $loanIds)
                     ->sum('amount'),
@@ -164,7 +165,7 @@ class ClientController extends Controller
                 'required',
                 'string',
                 'max:30',
-                Rule::unique('clients', 'national_id')->ignore($client->id),
+                Rule::unique('clients', 'national_id')->where('tenant_id', app(\App\Tenancy\TenantContext::class)->id())->ignore($client->id),
                 Rule::when(
                     $request->input('document_type') === 'cedula',
                     ['regex:/^\d{3}-\d{7}-\d{1}$/']
@@ -205,7 +206,15 @@ class ClientController extends Controller
 
     public function destroy(Client $client)
     {
-        $client->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($client) {
+            $locked = Client::query()->lockForUpdate()->findOrFail($client->id);
+            if ($locked->loans()->exists() || $locked->smsNotifications()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'client' => 'No se puede eliminar un cliente con historial. Usa su estado inactivo.',
+                ]);
+            }
+            $locked->delete();
+        });
         return redirect()->route('clients.index');
     }
 

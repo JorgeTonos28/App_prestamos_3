@@ -46,7 +46,9 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
             </nav>
 
             <div class="p-4 border-t border-primary-800/40 space-y-2">
-                <Link :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
+                <Link :href="route('tenants.index')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-building w-5"></i> Carteras</Link>
+                <Link v-if="$page.props.tenantRole === 'owner'" :href="route('tenants.members')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-user-group w-5"></i> Miembros</Link>
+                <Link v-if="['owner', 'admin'].includes($page.props.tenantRole)" :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-gear w-5 text-center"></i>
                     <span class="font-medium">Configuración</span>
                 </Link>
@@ -84,7 +86,9 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
                     <i class="fa-solid fa-file-invoice-dollar w-5"></i>
                     Préstamos
                 </Link>
-                <Link :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
+                <Link :href="route('tenants.index')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-building w-5"></i> Carteras</Link>
+                <Link v-if="$page.props.tenantRole === 'owner'" :href="route('tenants.members')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-user-group w-5"></i> Miembros</Link>
+                <Link v-if="['owner', 'admin'].includes($page.props.tenantRole)" :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-gear w-5"></i>
                     Configuración
                 </Link>

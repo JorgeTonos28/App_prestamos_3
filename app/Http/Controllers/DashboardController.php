@@ -49,7 +49,7 @@ class DashboardController extends Controller
             $ledgerCheckpoint ? Carbon::parse($ledgerCheckpoint)->timestamp : 'none'
         );
 
-        $stats = Cache::remember($cacheKey, 600, function () use ($startDate, $endDate) {
+        $stats = Cache::remember(app(\App\Tenancy\TenantContext::class)->cacheKey($cacheKey), 600, function () use ($startDate, $endDate) {
             // General Stats
             $activeLoansQuery = Loan::where('status', 'active')
                 ->where('is_archived', false)

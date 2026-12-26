@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
 import {
@@ -44,7 +44,9 @@ const toggleLoanSelection = (loanId) => {
     }
 };
 
-const canConsolidate = computed(() => selectedLoans.value.length > 1);
+const page = usePage();
+const canConsolidate = computed(() => (!page.props.tenantRole || ['owner', 'admin'].includes(page.props.tenantRole))
+    && selectedLoans.value.length > 1);
 
 const proceedToConsolidation = () => {
     if (!canConsolidate.value) return;
