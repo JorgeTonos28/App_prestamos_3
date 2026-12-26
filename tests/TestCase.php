@@ -25,6 +25,11 @@ abstract class TestCase extends BaseTestCase
             throw new \RuntimeException('Tests require in-memory SQLite or the explicitly isolated MariaDB test database.');
         }
 
+        $config->set('mail.default', 'array');
+        $config->set('queue.default', 'sync');
+        $config->set('cache.default', 'array');
+        $config->set('session.driver', 'array');
+
         return $app;
     }
 
