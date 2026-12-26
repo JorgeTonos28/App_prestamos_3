@@ -117,9 +117,7 @@ const templateCost = computed(() => templateCredits.value * Number(props.provide
 const ackIsActive = computed(() => props.provider.ack_configured && props.provider.ack_https);
 
 const ackDescription = (item) => {
-    const diagnostic = item.delivery_diagnostic
-        || item.delivery_details?.diagnostic
-        || item.error_message;
+    const diagnostic = item.delivery_diagnostic;
 
     if (diagnostic) {
         return diagnostic;
@@ -135,7 +133,7 @@ const ackDescription = (item) => {
 };
 
 const statusLabel = (item) => {
-    if (item.status === 'accepted' && item.delivery_details?.acklevel === 'operator') {
+    if (item.status === 'accepted' && item.delivery_ack_level === 'operator') {
         return 'Aceptado por operador';
     }
 
@@ -404,8 +402,8 @@ const statusLabel = (item) => {
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Referencia LabsMobile</p><p class="mt-1 break-all font-mono">{{ selectedDetail.provider_subid || '-' }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Código API</p><p class="mt-1 font-mono">{{ selectedDetail.api_code || '-' }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Seguimiento ACK</p><p class="mt-1">{{ selectedDetail.ack_requested ? 'Solicitado al enviar' : 'No solicitado' }}</p></div>
-                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK level</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_details?.acklevel || '-' }}</p></div>
-                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK estado</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_details?.desc || '-' }}</p></div>
+                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK level</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_ack_level || '-' }}</p></div>
+                    <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">ACK estado</p><p class="mt-1 font-mono">{{ selectedDetail.delivery_code || '-' }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Aceptado/enviado</p><p class="mt-1">{{ formatDateTime(selectedDetail.sent_at) }}</p></div>
                     <div class="rounded-xl bg-surface-50 p-3"><p class="text-xs text-surface-500">Entregado</p><p class="mt-1">{{ formatDateTime(selectedDetail.delivered_at) }}</p></div>
                 </div>
@@ -413,10 +411,6 @@ const statusLabel = (item) => {
                     <p class="text-xs font-semibold uppercase tracking-wide text-surface-500">Diagnóstico</p>
                     <p class="mt-1 text-sm" :class="selectedDetail.status === 'failed' ? 'text-danger-700' : 'text-surface-700'">{{ ackDescription(selectedDetail) || 'Todavía no hay confirmación ACK.' }}</p>
                 </div>
-                <details class="rounded-xl border border-surface-200 p-4">
-                    <summary class="cursor-pointer text-sm font-semibold text-surface-700">Ver datos técnicos</summary>
-                    <pre class="mt-3 max-h-56 overflow-auto whitespace-pre-wrap break-all text-xs text-surface-600">{{ JSON.stringify({ provider_response: selectedDetail.provider_response, delivery_details: selectedDetail.delivery_details }, null, 2) }}</pre>
-                </details>
                 <div class="flex justify-end"><Button type="button" variant="outline" class="rounded-xl" @click="selectedDetail = null">Cerrar</Button></div>
             </div>
         </Modal>

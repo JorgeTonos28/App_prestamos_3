@@ -121,12 +121,9 @@ class SettingsController extends Controller
             $notification->setAttribute('display_credits', $displayCredits);
             $notification->setAttribute('display_cost_dop', round($displayCredits * $costPerCreditDop, 4));
             $notification->setAttribute('sms_count', (int) $notification->segment_count);
-            $notification->setAttribute(
-                'delivery_diagnostic',
-                $notification->delivery_details['diagnostic']
-                    ?? $notification->error_message
-                    ?? null
-            );
+            foreach (\App\Services\SmsDeliveryPresentation::values($notification->status, $notification->delivery_details ?? []) as $key => $value) {
+                $notification->setAttribute($key, $value);
+            }
 
             return $notification;
         });
@@ -137,9 +134,11 @@ class SettingsController extends Controller
         return Inertia::render('Settings/Edit', [
             'settings' => [
                 ...$settings,
+                ...(config('tenancy.enabled') ? ['email_sender_address' => config('mail.from.address')] : []),
                 'sms_cost_currency' => 'DOP',
             ],
             'activeTab' => $activeTab,
+            'platformManagedSender' => (bool) config('tenancy.enabled'),
             'clients' => Client::query()
                 ->whereNotNull('phone')
                 ->orderBy('first_name')
@@ -172,6 +171,7 @@ class SettingsController extends Controller
     {
         if (config('tenancy.enabled')) {
             foreach ($request->keys() as $key) {
+                abort_if($key === 'email_sender_address', 422, 'El remitente se administra en la plataforma.');
                 abort_if(str_starts_with($key, 'sms_cost_') || str_starts_with($key, 'labsmobile_')
                     || str_starts_with($key, 'provider_'), 422, 'Parámetro de plataforma no editable.');
             }

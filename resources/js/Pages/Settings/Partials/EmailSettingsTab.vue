@@ -2,7 +2,7 @@
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
 
-defineProps({ form: { type: Object, required: true } });
+defineProps({ form: { type: Object, required: true }, platformManagedSender: { type: Boolean, default: false } });
 </script>
 
 <template>
@@ -19,7 +19,8 @@ defineProps({ form: { type: Object, required: true } });
             </div>
             <div class="space-y-2">
                 <Label for="email_sender_address">Correo del remitente</Label>
-                <Input id="email_sender_address" v-model="form.email_sender_address" type="email" />
+                <Input id="email_sender_address" v-model="form.email_sender_address" type="email" :readonly="platformManagedSender" />
+                <p v-if="platformManagedSender" class="text-xs text-surface-500">La plataforma administra esta dirección.</p>
             </div>
             <div class="space-y-2 md:col-span-2">
                 <Label for="admin_notification_email">Correo del administrador</Label>

@@ -13,6 +13,7 @@ import SmsSettingsTab from '@/Pages/Settings/Partials/SmsSettingsTab.vue';
 const props = defineProps({
     settings: { type: Object, default: () => ({}) },
     activeTab: { type: String, default: 'general' },
+    platformManagedSender: { type: Boolean, default: false },
     clients: { type: Array, default: () => [] },
     smsHistory: { type: Object, required: true },
     smsFilters: { type: Object, default: () => ({}) },
@@ -68,6 +69,12 @@ const form = useForm({
     overdue_sms_body: props.settings.overdue_sms_body || 'Hola {client_first_name}. Tiene RD${amount_due} vencidos y {days_overdue} dias de atraso. Favor regularizar su pago. Gracias.',
 });
 
+form.transform((data) => {
+    const result = { ...data };
+    if (props.platformManagedSender) delete result.email_sender_address;
+    return result;
+});
+
 const submit = () => {
     form.post(route('settings.update'), {
         preserveScroll: true,
@@ -112,7 +119,7 @@ const submit = () => {
                     <GeneralSettingsTab v-if="activeTab === 'general'" :form="form" :settings="settings" />
                     <LoanSettingsTab v-else-if="activeTab === 'loans'" :form="form" />
                     <LegalSettingsTab v-else-if="activeTab === 'legal'" :form="form" />
-                    <EmailSettingsTab v-else-if="activeTab === 'email'" :form="form" />
+                    <EmailSettingsTab v-else-if="activeTab === 'email'" :form="form" :platform-managed-sender="platformManagedSender" />
                     <SmsSettingsTab
                         v-else
                         :form="form"

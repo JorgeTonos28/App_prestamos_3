@@ -35,7 +35,9 @@ class OverdueLoanMail extends Mailable implements ShouldQueue
         $this->customSubject = Setting::where('key', 'overdue_email_subject')->value('value') ?? 'Aviso de Atraso en Préstamo';
         $this->customBody = Setting::where('key', 'overdue_email_body')->value('value') ?? 'Estimado {client_name}, le recordamos que tiene un monto vencido de {amount_due} con {days_overdue} días de atraso. Por favor regularice su situación.';
         $this->senderName = Setting::where('key', 'email_sender_name')->value('value') ?? config('mail.from.name');
-        $this->senderAddress = Setting::where('key', 'email_sender_address')->value('value') ?? config('mail.from.address');
+        $this->senderAddress = config('tenancy.enabled')
+            ? config('mail.from.address')
+            : (Setting::where('key', 'email_sender_address')->value('value') ?? config('mail.from.address'));
     }
 
     /**
