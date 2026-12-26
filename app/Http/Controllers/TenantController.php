@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Tenant;
+use App\Tenancy\LocalProvisioning;
 use App\Models\TenantMembership;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,10 +13,12 @@ class TenantController extends Controller
     public function index(Request $request)
     {
         return Inertia::render('Tenants/Index', ['memberships' => TenantMembership::where('user_id', $request->user()->id)
-            ->where('status', 'active')->whereHas('tenant', fn ($q) => $q->where('status', 'active'))->with('tenant')->get()]);
+            ->where('status', 'active')->whereHas('tenant', fn ($q) => $q->where('status', 'active'))->with('tenant')->get(),
+            'canCreateTenant' => LocalProvisioning::allowed()]);
     }
     public function store(Request $request)
     {
+        abort_unless(LocalProvisioning::allowed(), 403);
         $data = $request->validate(['name' => ['required','string','max:255']]);
         $tenant = DB::transaction(function () use ($request, $data) {
             $tenant = Tenant::create($data);
@@ -37,17 +40,20 @@ class TenantController extends Controller
         $id = app(\App\Tenancy\TenantContext::class)->requireId();
         abort_unless(TenantMembership::where('tenant_id', $id)->where('user_id', $request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
         $members = TenantMembership::where('tenant_id', $id)->with('user:id,name,email')->get();
-        return $request->wantsJson() ? response()->json($members) : Inertia::render('Tenants/Members', ['members' => $members]);
+        return $request->wantsJson() ? response()->json($members) : Inertia::render('Tenants/Members', ['members' => $members, 'canAddMembers' => LocalProvisioning::allowed()]);
     }
     public function updateMember(Request $request, int $user)
     {
         $id = app(\App\Tenancy\TenantContext::class)->requireId();
-        abort_unless(\App\Models\User::whereKey($user)->exists(), 404);
         $data = $request->validate(['role' => ['required', Rule::in(TenantMembership::ROLES)], 'status' => ['required', Rule::in(['active','revoked'])]]);
         DB::transaction(function () use ($id, $request, $user, $data) {
             Tenant::whereKey($id)->lockForUpdate()->firstOrFail();
             abort_unless(TenantMembership::where('tenant_id',$id)->where('user_id',$request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
             $member = TenantMembership::where('tenant_id',$id)->where('user_id',$user)->first();
+            if (!$member) {
+                abort_unless(LocalProvisioning::allowed(), 403);
+                abort_unless(\App\Models\User::whereKey($user)->exists(), 404);
+            }
             if ($member?->role === 'owner' && $member->status === 'active' && ($data['role'] !== 'owner' || $data['status'] !== 'active')) {
                 abort_if(TenantMembership::where('tenant_id',$id)->where('role','owner')->where('status','active')->count() <= 1, 422);
             }

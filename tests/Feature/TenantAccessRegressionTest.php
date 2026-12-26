@@ -27,11 +27,12 @@ class TenantAccessRegressionTest extends TestCase
         $loanA = $ctx->run($a->id, fn () => Loan::factory()->create());
         $loanB = $ctx->run($b->id, fn () => Loan::factory()->create());
 
-        $this->actingAs($user)->withSession(['tenant_id' => $a->id]);
+        $this->actingAs($user)->withTenant($a);
         $this->get(route('loans.legal-contract', $loanB))->assertNotFound();
         $this->get(route('loans.legal-summary', $loanB))->assertNotFound();
         $this->postJson(route('loans.archive'), ['loan_ids' => [$loanB->id]])->assertUnprocessable();
         $this->post(route('tenants.select', $b->public_id))->assertRedirect(route('dashboard'));
+        $this->withHeader('X-Presto-Tenant', $b->public_id);
         $this->get(route('loans.show', $loanA))->assertNotFound();
         $this->get(route('loans.legal-contract', $loanB))->assertOk();
         $this->postJson(route('loans.payments.store', $loanB), [])->assertForbidden();
@@ -47,7 +48,7 @@ class TenantAccessRegressionTest extends TestCase
             'status' => 'active', 'legal_auto_enabled' => true,
         ]));
         $this->mock(LegalStatusService::class)->shouldNotReceive('moveToLegalIfNeeded');
-        $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        $this->actingAs($user)->withTenant($tenant)
             ->get(route('loans.show', $loan))->assertOk();
     }
 
@@ -57,7 +58,7 @@ class TenantAccessRegressionTest extends TestCase
         $user = User::factory()->create();
         $tenant = Tenant::create(['name' => 'A']);
         $tenant->memberships()->create(['user_id' => $user->id, 'role' => 'owner']);
-        $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        $this->actingAs($user)->withTenant($tenant)
             ->delete(route('profile.destroy'), ['password' => 'password'])
             ->assertSessionHasErrors('password');
         $this->assertAuthenticatedAs($user);

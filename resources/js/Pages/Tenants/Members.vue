@@ -1,6 +1,6 @@
 <script setup>
 import { useForm, router } from '@inertiajs/vue3'
-defineProps({ members: Array })
+defineProps({ members: Array, canAddMembers: Boolean })
 const form = useForm({ user: '', role: 'operator', status: 'active' })
 function add() {
   form.transform(({ role, status }) => ({ role, status })).put(route('tenants.members.update', form.user), { onSuccess: () => form.reset() })
@@ -12,7 +12,7 @@ function update(member) {
 <template>
   <main class="mx-auto max-w-3xl p-6 space-y-6">
     <h1 class="text-2xl font-semibold">Miembros de la cartera</h1>
-    <form class="flex flex-wrap gap-3 items-end" @submit.prevent="add">
+    <form v-if="canAddMembers" class="flex flex-wrap gap-3 items-end" @submit.prevent="add">
       <label>ID del usuario <input v-model="form.user" type="number" min="1" required class="block border rounded p-2" /></label>
       <label>Rol <select v-model="form.role" class="block border rounded p-2"><option v-for="r in ['owner','admin','operator','reader']" :key="r">{{ r }}</option></select></label>
       <button :disabled="form.processing" class="rounded border p-2">Agregar miembro</button>

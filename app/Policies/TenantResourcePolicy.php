@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Policies;
 
 use App\Models\TenantMembership;
@@ -8,15 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class TenantResourcePolicy
 {
-    private function allows(User $user, Model $model, bool $write): bool
+    public function access(User $user, Model $resource, string $capability): bool
     {
         $id = app(TenantContext::class)->id();
-        if (!$id || (int) $model->tenant_id !== $id) return false;
-        $membership = TenantMembership::where('tenant_id', $id)->where('user_id', $user->id)->where('status', 'active')->first();
-        return $membership && (!$write || in_array($membership->role, ['owner','admin','operator'], true));
+        if (!$id || (int) $resource->tenant_id !== $id) return false;
+        $membership = TenantMembership::where('tenant_id', $id)->where('user_id', $user->id)
+            ->where('status', 'active')->first();
+        return $membership && app(TenantMembershipPolicy::class)->access($user, $membership, $capability);
     }
-
-    public function view(User $user, Model $model): bool { return $this->allows($user, $model, false); }
-    public function update(User $user, Model $model): bool { return $this->allows($user, $model, true); }
-    public function delete(User $user, Model $model): bool { return $this->allows($user, $model, true); }
 }

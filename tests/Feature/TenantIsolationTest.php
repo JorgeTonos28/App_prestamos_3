@@ -26,7 +26,7 @@ class TenantIsolationTest extends TestCase
         $loanA = $context->run($a->id, fn () => Loan::factory()->create(['client_id' => $clientA->id, 'code' => 'SAME']));
         $loanB = $context->run($b->id, fn () => Loan::factory()->create(['client_id' => $clientB->id, 'code' => 'SAME']));
         $this->assertSame(0, Client::count());
-        $this->actingAs($user)->withSession(['tenant_id' => $a->id]);
+        $this->actingAs($user)->withTenant($a);
         $this->get(route('clients.show', $clientA))->assertOk();
         $this->get(route('clients.show', $clientB))->assertNotFound();
         $this->get(route('loans.show', $loanB))->assertNotFound();
@@ -52,7 +52,7 @@ class TenantIsolationTest extends TestCase
         $user = User::factory()->create();
         $a = Tenant::create(['name' => 'A']);
         $a->memberships()->create(['user_id' => $user->id, 'role' => 'owner']);
-        $this->actingAs($user)->withSession(['tenant_id' => $a->id])
+        $this->actingAs($user)->withTenant($a)
             ->put(route('tenants.members.update', $user->id), ['role' => 'reader', 'status' => 'revoked'])->assertStatus(422);
     }
 }

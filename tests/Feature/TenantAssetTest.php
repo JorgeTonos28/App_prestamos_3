@@ -32,8 +32,8 @@ class TenantAssetTest extends TestCase
         $this->assertSame(0, Artisan::call('tenants:stage-assets', [...$args, '--apply' => true]));
         $this->assertSame(0, Artisan::call('tenants:stage-assets', [...$args, '--apply' => true]));
         $this->assertSame('/cartera/archivos/logo.png', $ctx->run($a->id, fn () => $setting->fresh()->value));
-        $this->actingAs($user)->withSession(['tenant_id' => $a->id])
+        $this->actingAs($user)->withTenant($a)
             ->get('/cartera/archivos/logo.png')->assertOk();
-        $this->withSession(['tenant_id' => $b->id])->get('/cartera/archivos/logo.png')->assertRedirect(route('tenants.index'));
+        $this->withTenant($b)->get('/cartera/archivos/logo.png')->assertRedirect(route('tenants.index'));
     }
 }

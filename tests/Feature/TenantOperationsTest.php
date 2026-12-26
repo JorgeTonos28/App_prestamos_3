@@ -59,7 +59,7 @@ class TenantOperationsTest extends TestCase
         $tenant = Tenant::create(['name' => 'A']);
         $user = User::factory()->create();
         $tenant->memberships()->create(['user_id' => $user->id, 'role' => 'reader']);
-        $this->actingAs($user)->withSession(['tenant_id' => $tenant->id]);
+        $this->actingAs($user)->withTenant($tenant);
         $this->get(route('clients.index'))->assertOk();
         $this->post(route('clients.store'), [])->assertForbidden();
         $this->get(route('tenants.members'))->assertForbidden();
@@ -122,7 +122,7 @@ class TenantOperationsTest extends TestCase
         $provider = $this->mock(\App\Services\LabsMobileSmsService::class);
         $provider->shouldNotReceive('balance');
         $provider->shouldReceive('countryPrice')->andReturn(1.0);
-        $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        $this->actingAs($user)->withTenant($tenant)
             ->get(route('settings.edit', ['tab' => 'sms']))->assertOk()
             ->assertInertia(fn ($page) => $page->where('smsProvider.balance_visible', false)->where('smsProvider.balance', null));
         $this->post(route('settings.sms.balance'))->assertForbidden();

@@ -72,11 +72,12 @@ class PaymentController extends Controller
                 $paymentService->deletePayment($payment);
             });
         } catch (\Throwable $e) {
-            Log::error("Error deleting payment {$payment->id}: " . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
-            // Throw as ValidationException to make it visible in frontend if Inertia handles it
-            // or just abort with message
+            Log::error('Payment reversal failed.', [
+                'tenant_id' => app(\App\Tenancy\TenantContext::class)->id(),
+                'payment_id' => $payment->id, 'exception_type' => $e::class,
+            ]);
             throw ValidationException::withMessages([
-                'payment' => 'Error al eliminar el pago: ' . $e->getMessage()
+                'payment' => 'No se pudo revertir el pago. Consulta al administrador.',
             ]);
         }
 

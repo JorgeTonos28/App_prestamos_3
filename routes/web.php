@@ -29,7 +29,7 @@ Route::middleware(['auth', 'tenant', 'tenant.resource'])->group(function () {
     Route::post('/loans/calculate-amortization', [LoanController::class, 'calculateAmortization'])->name('loans.calculate-amortization');
     Route::post('/loans/calculate-installment', [LoanController::class, 'calculateInstallment'])->name('loans.calculate-installment');
     Route::get('/loans/legal', [LoanController::class, 'legalIndex'])->name('loans.legal');
-    Route::resource('loans', LoanController::class);
+    Route::resource('loans', LoanController::class)->only(['index', 'create', 'store', 'show']);
     Route::post('/loans/{loan}/payments', [PaymentController::class, 'store'])->name('loans.payments.store');
     Route::delete('/loans/{loan}/payments/{payment}', [PaymentController::class, 'destroy'])->name('loans.payments.destroy');
     Route::post('/loans/{loan}/cancel', [LoanController::class, 'cancel'])->name('loans.cancel');

@@ -35,6 +35,7 @@ const getTodayDatetimeString = () => {
 };
 
 const page = usePage();
+const canConfigureLegal = computed(() => !page.props.tenantRole || ['owner', 'admin'].includes(page.props.tenantRole));
 
 const defaultLateFeeDailyAmount = computed(() => {
     const value = Number(page.props.settings?.global_late_fee_daily_amount ?? 100);
@@ -393,7 +394,13 @@ const submit = () => {
         form.legal_fee_financed = false;
     }
 
-    form.post(route('loans.store'), {
+    form.transform((data) => {
+        if (canConfigureLegal.value) return data;
+        const result = { ...data };
+        for (const key of ['legal_fee_enabled', 'legal_fee_amount', 'legal_fee_financed', 'legal_auto_enabled',
+            'legal_days_overdue_threshold', 'legal_entry_fee_amount']) delete result[key];
+        return result;
+    }).post(route('loans.store'), {
         preserveScroll: true,
         onError: (errors) => {
             if (errors.overpayment) {
@@ -560,7 +567,7 @@ const formatDate = (dateString) => {
                                 </div>
                             </div>
 
-                            <div class="bg-success-50/60 p-4 rounded-xl border border-success-100 space-y-4">
+                            <div v-if="canConfigureLegal" class="bg-success-50/60 p-4 rounded-xl border border-success-100 space-y-4">
                                 <button type="button" class="w-full flex items-center justify-between" @click="expandLegalConfig = !expandLegalConfig">
                                     <div class="text-left">
                                         <Label class="text-success-800 font-semibold">Sección de Gastos Legales</Label>
