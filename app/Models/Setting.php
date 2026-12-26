@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Setting extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
     use HasFactory;
 
     protected $fillable = ['key', 'value'];

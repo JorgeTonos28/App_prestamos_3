@@ -60,7 +60,7 @@ class ClientController extends Controller
                 'required',
                 'string',
                 'max:30',
-                'unique:clients',
+                Rule::unique('clients', 'national_id')->where('tenant_id', app(\App\Tenancy\TenantContext::class)->id()),
                 Rule::when(
                     $request->input('document_type') === 'cedula',
                     ['regex:/^\d{3}-\d{7}-\d{1}$/']
@@ -164,7 +164,7 @@ class ClientController extends Controller
                 'required',
                 'string',
                 'max:30',
-                Rule::unique('clients', 'national_id')->ignore($client->id),
+                Rule::unique('clients', 'national_id')->where('tenant_id', app(\App\Tenancy\TenantContext::class)->id())->ignore($client->id),
                 Rule::when(
                     $request->input('document_type') === 'cedula',
                     ['regex:/^\d{3}-\d{7}-\d{1}$/']

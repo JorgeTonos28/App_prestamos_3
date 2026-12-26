@@ -17,9 +17,9 @@ Route::get('/', function () {
 Route::get('/webhooks/labsmobile/delivery', [LabsMobileWebhookController::class, 'delivery'])
     ->name('webhooks.labsmobile.delivery');
 
-Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'tenant', 'verified'])->name('dashboard');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
@@ -48,3 +48,13 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/auth.php';
+
+Route::middleware('auth')->group(function () {
+    Route::get('/carteras', [\App\Http\Controllers\TenantController::class, 'index'])->name('tenants.index');
+    Route::post('/carteras', [\App\Http\Controllers\TenantController::class, 'store'])->name('tenants.store');
+    Route::post('/carteras/{publicId}/seleccionar', [\App\Http\Controllers\TenantController::class, 'select'])->name('tenants.select');
+});
+Route::middleware(['auth', 'tenant'])->group(function () {
+    Route::get('/cartera/miembros', [\App\Http\Controllers\TenantController::class, 'members'])->name('tenants.members');
+    Route::put('/cartera/miembros/{user}', [\App\Http\Controllers\TenantController::class, 'updateMember'])->name('tenants.members.update');
+});

@@ -1,0 +1,56 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\Tenant;
+use App\Models\TenantMembership;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+
+class TenantController extends Controller
+{
+    public function index(Request $request)
+    {
+        return Inertia::render('Tenants/Index', ['memberships' => TenantMembership::where('user_id', $request->user()->id)
+            ->where('status', 'active')->whereHas('tenant', fn ($q) => $q->where('status', 'active'))->with('tenant')->get()]);
+    }
+    public function store(Request $request)
+    {
+        $data = $request->validate(['name' => ['required','string','max:255']]);
+        $tenant = DB::transaction(function () use ($request, $data) {
+            $tenant = Tenant::create($data);
+            $tenant->memberships()->create(['user_id' => $request->user()->id, 'role' => 'owner', 'status' => 'active']);
+            return $tenant;
+        });
+        $request->session()->put('tenant_id', $tenant->id);
+        return redirect()->route('dashboard');
+    }
+    public function select(Request $request, string $publicId)
+    {
+        $membership = TenantMembership::where('user_id', $request->user()->id)->where('status', 'active')
+            ->whereHas('tenant', fn ($q) => $q->where('public_id', $publicId)->where('status', 'active'))->firstOrFail();
+        $request->session()->put('tenant_id', $membership->tenant_id);
+        return redirect()->route('dashboard');
+    }
+    public function members(Request $request)
+    {
+        $id = app(\App\Tenancy\TenantContext::class)->requireId();
+        abort_unless(TenantMembership::where('tenant_id', $id)->where('user_id', $request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
+        return response()->json(TenantMembership::where('tenant_id', $id)->with('user:id,name,email')->get());
+    }
+    public function updateMember(Request $request, int $user)
+    {
+        $id = app(\App\Tenancy\TenantContext::class)->requireId();
+        $data = $request->validate(['role' => ['required', Rule::in(TenantMembership::ROLES)], 'status' => ['required', Rule::in(['active','revoked'])]]);
+        DB::transaction(function () use ($id, $request, $user, $data) {
+            Tenant::whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_unless(TenantMembership::where('tenant_id',$id)->where('user_id',$request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
+            $member = TenantMembership::where('tenant_id',$id)->where('user_id',$user)->first();
+            if ($member?->role === 'owner' && $member->status === 'active' && ($data['role'] !== 'owner' || $data['status'] !== 'active')) {
+                abort_if(TenantMembership::where('tenant_id',$id)->where('role','owner')->where('status','active')->count() <= 1, 422);
+            }
+            TenantMembership::updateOrCreate(['tenant_id'=>$id,'user_id'=>$user], $data);
+        });
+        return response()->noContent();
+    }
+}

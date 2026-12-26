@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SmsNotification extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
     protected $guarded = [];
 
     protected $casts = [

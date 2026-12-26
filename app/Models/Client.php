@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 
 class Client extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
     use HasFactory, SoftDeletes;
 
     protected $guarded = [];
