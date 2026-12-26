@@ -125,7 +125,7 @@ Core será el único escritor comercial. El alta de cartera crea el vínculo y o
 
 La política se aplica en servidor a rutas directas, servicios y trabajos. Se conserva el acceso a autenticación, cierre de sesión y canal comercial autorizado. Las exportaciones son operaciones de lectura autorizadas y se auditan. No confundir botones ocultos con autorización.
 
-Intereses y mora quedan pendientes de contabilización durante la suspensión, sin modificar las fechas históricas. Registrar el último corte y la ventana pendiente fuera del ledger. Antes de reactivar, definir con negocio si el devengo contractual continúa y cómo se regulariza. Ensayar un proceso idempotente por préstamo y corte que reconcilie lo ya registrado y nunca duplique movimientos. No ejecutar retroactivamente cargos sin política aprobada. Estado legal y cargos requieren evaluación separada, sin transiciones automáticas mientras esté restringida la cartera.
+Intereses y mora quedan pendientes de contabilización durante la suspensión, sin modificar las fechas históricas. Registrar el último corte y la ventana pendiente fuera del ledger. El devengo contractual continúa según las reglas originales. Al reactivar, calcular periodos pendientes y reconciliar de forma idempotente por préstamo, periodo y tipo de movimiento. Mora, penalidades y estados legales requieren reglas explícitas antes de regularización automática. No ejecutar cambios financieros mientras esté restringida la cartera.
 
 Correo y SMS se suprimen durante suspensión. Guardar la decisión sin almacenar contenido sensible en logs. Al reactivar se retoman ventanas futuras, sin enviar avisos atrasados en masa. Los callbacks legítimos de entregas previas pueden actualizar su estado técnico sin crear movimientos financieros ni nuevos envíos.
 
@@ -133,7 +133,7 @@ Correo y SMS se suprimen durante suspensión. Guardar la decisión sin almacenar
 
 La cartera existente será el primer tenant. Identificar a la titular mediante un flujo explícito de control de identidad. Conservar IDs, referencias, fechas, decimales, estados archivados, ajustes, ledger, configuraciones y archivos. No copiar contraseñas a Core ni enlazar por correo. Registrar el vínculo de cada usuario histórico sin atribuirle privilegios nuevos automáticamente.
 
-Preparar una concesión administrativa transitoria con tenant, motivo, otorgante, vigencia, revisión y vencimiento. La duración se decide antes del corte. No crear cobros ni métodos de pago automáticamente.
+Registrar cobertura externa previamente pagada con tenant, motivo, otorgante, inicio, revisión y vencimiento. La duración se decide antes del corte. Carolina seleccionará cualquiera de los cuatro periodos y autorizará personalmente el método de pago en Stripe Checkout. Coordinar el primer cobro con el fin de la cobertura externa para evitar cobro doble o interrupción. No crear suscripciones ficticias, exenciones permanentes ni cobros automáticos.
 
 Ensayar con copia protegida autorizada en entorno aislado. Comparar conteos, claves, huérfanos, sumas decimales por préstamo y tipo, saldos derivados, fechas y referencias de pagos y refinanciaciones. Revisar diferencias sin reconstruir ledger ni corregirlas automáticamente. Verificar hashes de archivos privados y configuración sin divulgar valores. Comprobar reejecución sin duplicados y restauración. La plataforma actual continúa operativa hasta la ventana aprobada.
 
@@ -159,10 +159,14 @@ Ejecutar desde un entorno desechable con APP_ENV=testing, DB_CONNECTION=sqlite, 
 
 Riesgos principales. Acceso cruzado por consultas globales, códigos únicos, cachés y tareas; pérdida de historia por claves en cascada; cargos duplicados tras reactivación; inconsistencias por webhooks y múltiples escritores; vinculación incorrecta de identidad. Reducirlos con pruebas negativas, migraciones aditivas, reconciliación y auditoría.
 
-Pendientes de intervención. Definir duración de la concesión de Carolina y política de devengo durante suspensión antes del corte. Confirmar permiso y ventana para respaldo/restauración y tráfico cuando corresponda. Verificar PHP web, TLS, cron efectivo, índices completos, respaldos y callbacks con alcance específico si el método requiere acceso adicional. Ninguna de estas verificaciones autoriza escrituras productivas.
+Pendientes de intervención. Definir la duración de la cobertura externa de Carolina antes del corte y aprobar las reglas detalladas de mora y estados legales para la regularización. Confirmar permiso y ventana para respaldo/restauración y tráfico cuando corresponda. Verificar PHP web, TLS, cron efectivo, índices completos, respaldos y callbacks con alcance específico si el método requiere acceso adicional. Ninguna de estas verificaciones autoriza escrituras productivas.
 
 Propuesta para Fase 1. Crear rama funcional desde esta base cuando se autorice. Primer corte vertical con dos carteras sintéticas y contexto de membresía, clientes y préstamos; probar denegación cruzada antes de extender a pagos, ledger, settings y trabajos. Mantener migraciones aditivas y backfill en simulación. Validar pruebas financieras e índices en MariaDB aislada. Cada unidad coherente se valida y se registra en un commit independiente. El PR 50 permanece como referencia documental sin merge ni despliegue.
 
 ### Resultado de ejecución
 
 PHPUnit 11.5.46, PHP 8.4.7, SQLite en memoria. 86 pruebas, 517 aserciones, 1 fallo y 7 deprecaciones de PHPUnit. Falló ArchivedLoanVisibilityTest::test_client_profile_excludes_archived_loans_from_listing_and_stats por current_arrears_count esperado 0 y obtenido 1. Es un bloqueo de línea base pendiente de diagnosticar antes de la Fase 1. No se modificó lógica financiera para ocultarlo.
+
+### Resolución posterior de la línea base
+
+El resultado anterior se conserva como evidencia histórica. La causa fue la fecha fija del préstamo frente al reloj real. Se fijó el reloj en 2026-03-11 y se restauró después de cada prueba. Las 86 pruebas originales pasaron con 517 aserciones. La comparación de sumas se hizo compatible con DECIMAL de MariaDB sin modificar las reglas financieras. La evidencia de aislamiento y las ejecuciones posteriores figuran en [Fase 1](caona-phase-1.md).

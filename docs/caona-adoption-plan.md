@@ -43,25 +43,25 @@ Core gestiona alta, verificación, recuperación, seguridad y Google cuando est�
 
 ## 3. Suscripciones y suspensión
 
-Propuesta de precios en USD por cartera, calculados sobre USD 39 al mes. Son importes por periodo, sin impuestos. La política de descuentos intermedios requiere confirmación comercial antes de configurar precios cobrables.
+Propuesta de precios en USD por cartera, calculados sobre USD 39 al mes. Son importes por periodo, sin impuestos. Los cuatro periodos y descuentos fueron aprobados para el diseño. No se han creado precios cobrables.
 
 | Periodo | Descuento propuesto | Total | Equivalente mensual |
 | --- | --- | ---: | ---: |
 | Mensual | 0 % | 39,00 | 39,00 |
 | Trimestral | 5 % | 111,15 | 37,05 |
-| Semestral | 10 % | 210,60 | 35,10 |
+| Semestral | 15 % | 198,90 | 33,15 |
 | Anual | 20 % | 374,40 | 31,20 |
 
-La petición de incrementos de 5 puntos y cuatro periodos con base mensual sin descuento deja una diferencia de 10 puntos entre semestre y año. Si se desea 15 % semestral, el total sería 198,90 USD. Confirmar la escala antes de publicar. Los precios y monedas deben fijarse en Core/Stripe con importes enteros en centavos, IDs separados por ambiente y un único escritor comercial.
+La escala aprobada es 0 %, 5 %, 15 % y 20 %. Los precios y monedas deben fijarse en Core/Stripe con importes enteros en centavos, IDs separados por ambiente y un único escritor comercial.
 
-Crear un contrato específico y versionado para Presto que resuelva por cuenta y tenant el estado, vigencia, derecho de acceso, causa y revisión. Autenticar servicios mediante Passport con scopes exclusivos, principal y ambiente separados. Core verifica firma de webhooks Stripe, persiste eventos idempotentes y proyecta derechos; contemplar reordenamiento, duplicados y reconciliación. El portal de cliente y Checkout se alojan en Stripe mediante Core. No crear cobros automáticamente a la titular durante la migración. Definir una concesión transitoria auditada con vencimiento si se necesita continuidad y acordar su duración antes del corte.
+Crear un contrato específico y versionado para Presto que resuelva por cuenta y tenant el estado, vigencia, derecho de acceso, causa y revisión. Autenticar servicios mediante Passport con scopes exclusivos, principal y ambiente separados. Core verifica firma de webhooks Stripe, persiste eventos idempotentes y proyecta derechos; contemplar reordenamiento, duplicados y reconciliación. El portal de cliente y Checkout se alojan en Stripe mediante Core. No crear cobros automáticamente a la titular durante la migración. Reconocer la cobertura pagada externamente de Carolina mediante un registro temporal auditado, con inicio y vencimiento explícitos. Coordinar el primer cobro de Stripe al finalizar esa cobertura, previa autorización personal en Checkout. No conceder una licencia permanente ni simular pagos. La duración se decidirá antes del corte.
 
 Propuesta de estados y experiencia
 - Activa y pagada hasta fecha confirmada permite operar según permisos.
 - Pago vencido o cancelación al finalizar la cobertura permite consultar datos existentes después del vencimiento, con aviso persistente, fecha y acceso del propietario a regularizar. Ocultar controles de edición y rechazar escrituras de servidor, incluidas rutas, acciones de cálculo que muten, SMS y tareas automáticas.
 - La cancelación al final del periodo conserva operación hasta el vencimiento. Si no existe evidencia comercial vigente, no se concede escritura; una caída de Core no equivale a suspensión de seguridad. Definir vigencia corta de evidencia autenticada, reintento y pantalla de estado. Nunca prolongar la vigencia por fallos.
 - Identidad bloqueada, membresía revocada o sospecha de seguridad deniega acceso a datos incluso en lectura. El propietario elegible puede gestionar el pago mediante un canal seguro. Separar esta causa del impago.
-- Congelar efectos automáticos por tenant en modo lectura. Al reactivar, reconciliar eventos pendientes y devengos con reglas existentes, sin duplicar entradas. La pantalla indica la última fecha contabilizada. Validar con negocio el tratamiento de devengos durante la suspensión.
+- Durante la suspensión no se contabilizan devengos ni cambios financieros. Al reactivar se calculan los devengos contractuales según las reglas originales y se reconcilian por préstamo, periodo y tipo de movimiento. Mora, penalidades y transiciones legales requieren reglas explícitas antes de regularización automática. No se envían mensajes atrasados en masa.
 
 ## 4. Plan por fases
 
@@ -69,11 +69,13 @@ Cada fase termina con validación, commits pequeños por unidad coherente y evid
 
 ### Fase 0 · Línea base y decisiones
 
-Inventariar rutas, esquema, datos sintéticos representativos y procesos. Registrar estado de `main`, contratos de Core y diferencias conocidas. Añadir pruebas de caracterización para pagos, devengos, refinanciación, legal, ajustes y consultas. Confirmar unidad pagadora, descuentos, política de suspensión, responsable del corte y titular de la cartera. Solicitar por separado una lectura productiva acotada cuando sea necesaria. Salida con mapa de dependencias y pruebas reproducibles.
+Inventariar rutas, esquema, datos sintéticos representativos y procesos. Registrar estado de `main`, contratos de Core y diferencias conocidas. Añadir pruebas de caracterización para pagos, devengos, refinanciación, legal, ajustes y consultas. Unidad pagadora, descuentos, política de suspensión y titular confirmados. El responsable y la ventana del corte se definirán antes de la publicación. Solicitar por separado una lectura productiva acotada cuando sea necesaria. Salida con mapa de dependencias y pruebas reproducibles.
 
 ### Fase 1 · Aislamiento de cartera
 
 Migraciones aditivas de tenants y membresías, columnas inicialmente opcionales y restricciones escalonadas. Incorporar contexto validado, policies, ámbito de configuración, códigos, caché y tareas. Añadir backfill en modo simulación, reejecutable y con reporte de huérfanos. Empezar por el recorrido cliente → préstamo → pago → ledger y extender a consultas, ajustes, archivos, SMS y procesos programados. Salida con pruebas negativas entre dos tenants y conciliación de saldos. No activar restricciones obligatorias hasta resolver filas sin asignar.
+
+La implementación y sus verificaciones de desarrollo están documentadas en [Fase 1](caona-phase-1.md). La aceptación del PR funcional precede a cualquier fase posterior.
 
 ### Fase 2 · Identidad y membresías
 
