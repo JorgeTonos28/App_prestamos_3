@@ -162,3 +162,7 @@ Riesgos principales. Acceso cruzado por consultas globales, códigos únicos, ca
 Pendientes de intervención. Definir duración de la concesión de Carolina y política de devengo durante suspensión antes del corte. Confirmar permiso y ventana para respaldo/restauración y tráfico cuando corresponda. Verificar PHP web, TLS, cron efectivo, índices completos, respaldos y callbacks con alcance específico si el método requiere acceso adicional. Ninguna de estas verificaciones autoriza escrituras productivas.
 
 Propuesta para Fase 1. Crear rama funcional desde esta base cuando se autorice. Primer corte vertical con dos carteras sintéticas y contexto de membresía, clientes y préstamos; probar denegación cruzada antes de extender a pagos, ledger, settings y trabajos. Mantener migraciones aditivas y backfill en simulación. Validar pruebas financieras e índices en MariaDB aislada. Cada unidad coherente se valida y se registra en un commit independiente. El PR 50 permanece como referencia documental sin merge ni despliegue.
+
+### Resultado de ejecución
+
+PHPUnit 11.5.46, PHP 8.4.7, SQLite en memoria. 86 pruebas, 517 aserciones, 1 fallo y 7 deprecaciones de PHPUnit. Falló ArchivedLoanVisibilityTest::test_client_profile_excludes_archived_loans_from_listing_and_stats por current_arrears_count esperado 0 y obtenido 1. Es un bloqueo de línea base pendiente de diagnosticar antes de la Fase 1. No se modificó lógica financiera para ocultarlo.
