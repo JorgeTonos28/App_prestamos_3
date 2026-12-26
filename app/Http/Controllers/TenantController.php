@@ -50,6 +50,9 @@ class TenantController extends Controller
             Tenant::whereKey($id)->lockForUpdate()->firstOrFail();
             abort_unless(TenantMembership::where('tenant_id',$id)->where('user_id',$request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
             $member = TenantMembership::where('tenant_id',$id)->where('user_id',$user)->first();
+            if (config('caona.enabled')) {
+                abort_unless($member && ($member->status === 'active' || $data['status'] === 'revoked'), 403);
+            }
             if (!$member) {
                 abort_unless(LocalProvisioning::allowed(), 403);
                 abort_unless(\App\Models\User::whereKey($user)->exists(), 404);

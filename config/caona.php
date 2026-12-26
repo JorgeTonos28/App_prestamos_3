@@ -2,6 +2,7 @@
 
 return [
     'enabled' => env('PRESTO_CAONA_ENABLED', false),
+    'google_enabled' => env('PRESTO_CAONA_GOOGLE_ENABLED', false),
     'origin' => env('PRESTO_CAONA_ORIGIN'),
     'callback' => env('PRESTO_CAONA_CALLBACK'),
     'client_id' => env('PRESTO_CAONA_CLIENT_ID'),
