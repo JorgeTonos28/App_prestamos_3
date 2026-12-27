@@ -3,10 +3,10 @@
   "version": "11.4.13-MariaDB-ubu2404",
   "backup_client_version": "11.4.13-MariaDB-ubu2404",
   "image_id": "sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620",
-  "backup_sha256": "71e0e5f9895371c1a56556dd7c542d8cab14b33be8b7c6873574467136c41a96",
-  "assets_zip_sha256": "d59dd0196ef7dacb94e52f1d39dc25a05d2ba8713ca4112e256d195dec6b1c86",
-  "backup_seconds": 0.469,
-  "total_seconds": 60.64,
+  "backup_sha256": "5867b80ccbc85977a7e0ad66e95f8a72d8d3668b5b1f717f25cced6469f7fe41",
+  "assets_zip_sha256": "a2c6bc01e0a874878a12e06f77cc875d0a2260b56cf1e7b905049bde876ab04f",
+  "backup_seconds": 0.632,
+  "total_seconds": 51.459,
   "source_unchanged": true,
   "source_logical_backup_unchanged": true,
   "tables": {
@@ -22,7 +22,7 @@
     },
     "loans": {
       "count": 5,
-      "sha256": "8dc62756f6de0a5e6a295ac69675260c0b97b38e542030ffb427bbb293e26a50",
+      "sha256": "ba108a96a4662d3ef5a7cb20795c97569104918237fe449c8921157d232d99d8",
       "minor_units": {
         "principal_initial": 492000,
         "principal_outstanding": 326600,
@@ -33,7 +33,7 @@
     },
     "payments": {
       "count": 4,
-      "sha256": "e47c2ce4598a80b52660c2c40773861fee533d6203787c56c91ae21acdf0c12a",
+      "sha256": "3a37ba55088a31a7069a1270978f328f9671f2d0cc2a471490e386d04814e954",
       "minor_units": {
         "amount": 197000,
         "applied_principal": 165900,
@@ -43,7 +43,7 @@
     },
     "loan_ledger_entries": {
       "count": 17,
-      "sha256": "f9792a9ab0f6099e2e3cb305098f7e5a38af4a568aaf0de13b2f8a96d885d829",
+      "sha256": "c0b0b9abc1bcd772bca41104f5dc2afa9cbd82ac944adaf17be906a5635f9c43",
       "minor_units": {
         "amount": 326600,
         "principal_delta": 326600,
@@ -53,7 +53,7 @@
     },
     "loan_refinances": {
       "count": 1,
-      "sha256": "3d53db3df572d0b1fc8e7155256985fa88ba70bf399d2acf376fbc56a0cc5e0d",
+      "sha256": "32a534404c9a03df70dde458f9ab596423bd76cb4df09df8bd28587d2b599d6c",
       "minor_units": {
         "payoff_amount": 112000
       }
@@ -65,12 +65,12 @@
     },
     "sms_notifications": {
       "count": 2,
-      "sha256": "a5781e5d38097c8d148db6679c1d9f8674f97721d52244946106d35ef4e2d2f4",
+      "sha256": "bb24ff33bedfaa01ea71f31d864b4e8c94d387528d2913173c926fac4e3289d4",
       "minor_units": []
     },
     "settings": {
       "count": 5,
-      "sha256": "55ed4892b3084b00419b826044f5a4e94f8347932a0dafd187a101bb9e7203b4",
+      "sha256": "e5d14dc9ae4277b4ace1d7476975b4cd6d13f1433d2a2eaa2ab975d43e579546",
       "minor_units": []
     }
   },
@@ -80,8 +80,8 @@
   },
   "trials": {
     "trial_a": {
-      "restore_seconds": 2.206,
-      "upgrade_seconds": 20.751,
+      "restore_seconds": 2.071,
+      "upgrade_seconds": 15.494,
       "checks": {
         "ddl_interrupted_and_resumed": true,
         "ddl_table_persisted": true,
@@ -100,8 +100,8 @@
       "reconciled": true
     },
     "trial_b": {
-      "restore_seconds": 2.293,
-      "upgrade_seconds": 16.252,
+      "restore_seconds": 1.944,
+      "upgrade_seconds": 14.195,
       "checks": {
         "ddl_interrupted_and_resumed": true,
         "ddl_table_persisted": true,

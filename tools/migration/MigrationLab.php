@@ -32,6 +32,12 @@ final class MigrationLab
         'loan_ledger_entries' => ['amount', 'principal_delta', 'interest_delta', 'fees_delta'],
         'loan_refinances' => ['payoff_amount'],
     ];
+    private const EXTRA_DECIMALS = [
+        'loans' => ['monthly_rate' => 2, 'installment_amount' => 2, 'legal_fee_amount' => 2,
+            'late_fee_daily_amount' => 2, 'legal_entry_fee_amount' => 2],
+        'loan_ledger_entries' => ['balance_after' => 2],
+        'sms_notifications' => ['credits_used' => 4, 'estimated_cost' => 4],
+    ];
 
     public function __construct(private string $root, private string $stage, private string $driver) {}
 
@@ -39,6 +45,22 @@ final class MigrationLab
     {
         $code = Artisan::call($name, $options);
         requireLab(($code === 0) === $success, 'command_'.str_replace([':', '-'], '_', $name));
+    }
+
+    private function selectMoney($query, array $columns)
+    {
+        $grammar = DB::connection()->getQueryGrammar();
+        $type = $this->driver === 'mysql' ? 'CHAR' : 'TEXT';
+        foreach ($columns as $column) {
+            $query->selectRaw('CAST('.$grammar->wrap($column).' AS '.$type.') AS '.$grammar->wrap('__minor_'.$column));
+        }
+        return $query;
+    }
+
+    private function minor(object|array $row, string $column): int
+    {
+        $key = '__minor_'.$column;
+        return MinorUnits::parse(is_array($row) ? $row[$key] : $row->$key);
     }
 
     public function inventory(): array
@@ -87,6 +109,8 @@ final class MigrationLab
         $tables = [];
         foreach (self::TABLES as $table) {
             $query = DB::table($table)->select($columns[$table])->orderBy('id');
+            $scales = array_fill_keys(self::MONEY[$table] ?? [], 2) + (self::EXTRA_DECIMALS[$table] ?? []);
+            $this->selectMoney($query, array_keys($scales));
             $hash = hash_init('sha256');
             $count = 0;
             $sums = array_fill_keys(self::MONEY[$table] ?? [], 0);
@@ -99,7 +123,17 @@ final class MigrationLab
                 if ($table === 'settings' && in_array($row['key'], ['logo_path', 'dark_logo_path', 'favicon_path'], true)) {
                     $row['value'] = 'asset:'.basename($row['value']);
                 }
-                foreach ($sums as $column => $unused) $sums[$column] += (int) round((float) $row[$column] * 100);
+                foreach ($scales as $column => $scale) {
+                    $raw = $row['__minor_'.$column];
+                    $value = $raw === null ? null : MinorUnits::parse($raw, $scale);
+                    if (array_key_exists($column, $sums)) {
+                        requireLab($value !== null, 'null_money');
+                        $sums[$column] = MinorUnits::sum($sums[$column], $value);
+                    }
+                    // Hash decimals by their exact scaled integer representation as well.
+                    $row[$column] = $value;
+                    unset($row['__minor_'.$column]);
+                }
                 hash_update($hash, json_encode($row, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)."\n");
                 $count++;
             }
@@ -275,18 +309,23 @@ final class MigrationLab
 
     private function verifyBalances(): void
     {
-        foreach (DB::table('loans')->get() as $loan) {
-            $sums = DB::table('loan_ledger_entries')->where('loan_id', $loan->id)
-                ->selectRaw('SUM(principal_delta) AS p, SUM(interest_delta) AS i, SUM(fees_delta) AS f')->first();
-            foreach (['principal_outstanding' => 'p', 'interest_accrued' => 'i', 'fees_accrued' => 'f'] as $field => $sum) {
-                requireLab((int) round((float) $loan->$field * 100) === (int) round((float) $sums->$sum * 100), 'ledger_balance');
+        $loanFields = ['principal_outstanding', 'interest_accrued', 'fees_accrued', 'balance_total'];
+        $ledgerFields = ['principal_delta', 'interest_delta', 'fees_delta'];
+        foreach ($this->selectMoney(DB::table('loans')->select('id'), $loanFields)->cursor() as $loan) {
+            $sums = array_fill_keys($ledgerFields, 0);
+            $entries = $this->selectMoney(DB::table('loan_ledger_entries')->where('loan_id', $loan->id)->select('id'), $ledgerFields);
+            foreach ($entries->cursor() as $entry) {
+                foreach ($ledgerFields as $field) $sums[$field] = MinorUnits::sum($sums[$field], $this->minor($entry, $field));
             }
-            requireLab((int) round((float) $loan->balance_total * 100) ===
-                (int) round(((float) $sums->p + (float) $sums->i + (float) $sums->f) * 100), 'total_balance');
+            foreach (array_combine(array_slice($loanFields, 0, 3), $ledgerFields) as $field => $delta) {
+                requireLab($this->minor($loan, $field) === $sums[$delta], 'ledger_balance');
+            }
+            requireLab($this->minor($loan, 'balance_total') === MinorUnits::sum(...array_values($sums)), 'total_balance');
         }
-        foreach (DB::table('payments')->get() as $payment) {
-            requireLab((int) round((float) $payment->amount * 100) === (int) round(((float) $payment->applied_principal
-                + (float) $payment->applied_interest + (float) $payment->applied_fees) * 100), 'payment_split');
+        $paymentFields = ['amount', 'applied_principal', 'applied_interest', 'applied_fees'];
+        foreach ($this->selectMoney(DB::table('payments')->select('id'), $paymentFields)->cursor() as $payment) {
+            requireLab($this->minor($payment, 'amount') === MinorUnits::sum($this->minor($payment, 'applied_principal'),
+                $this->minor($payment, 'applied_interest'), $this->minor($payment, 'applied_fees')), 'payment_split');
         }
     }
 

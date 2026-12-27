@@ -82,6 +82,7 @@ final class LegacyFixture
         DB::table('sms_notifications')->insert(['id' => 801, 'client_id' => 11, 'loan_id' => 102,
             'sent_by_user_id' => 41, 'phone' => '0000000000', 'message' => 'Synthetic message', 'provider' => 'labsmobile',
             'provider_subid' => 'synthetic-801', 'status' => 'delivered', 'notification_date' => '2025-03-15',
+            'credits_used' => '1.2500', 'estimated_cost' => '0.0125',
             'created_at' => $date, 'updated_at' => $date]);
         DB::table('sms_notifications')->insert(['id' => 802, 'client_id' => 12, 'loan_id' => null,
             'sent_by_user_id' => null, 'phone' => '0000000001', 'message' => 'Synthetic historical message',

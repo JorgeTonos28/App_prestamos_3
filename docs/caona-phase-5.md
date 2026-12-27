@@ -54,7 +54,9 @@ python tools/migration/regression.py --engine both --report-dir docs/reports
 
 Cada tabla se recorre ordenada por ID con una representación determinista de sus columnas originales y se compara por SHA-256. También se renderizan los contratos con una fecha fija y se comparan sus hashes. Para los recursos de marca se compara el nombre lógico, la ruta de destino autorizada y el hash del archivo privado. La lista de columnas omite contraseñas y tokens, y la marca de actualización del usuario puede cambiar al vincular la identidad. Las claves en cuarentena se excluyen únicamente tras clasificarlas explícitamente. El conteo conciliado de `settings` excluye una clave sintética de infraestructura retirada del destino.
 
-Las sumas monetarias se expresan en centavos. Además del hash por fila, el ensayo verifica cada préstamo contra las sumas del ledger y cada pago contra sus componentes. Los movimientos de interés, mora y cargo legal conservan tipo, metadatos, fecha e importes en el hash. Una discrepancia sintética de saldo debe ser detectada y revertida. Se prueban referencias compuestas entre carteras y códigos repetidos en carteras independientes dentro de una transacción que se revierte. No se corrigen importes para conseguir coincidencias. En una conciliación real se deben usar decimales exactos por moneda y préstamo, y verificar las tolerancias y límites del motor antes de aprobar el corte.
+Las sumas monetarias se expresan en centavos. El laboratorio solicita los decimales como texto y los convierte en enteros escalados sin redondeo. Los costos SMS conservan cuatro decimales. Los valores con escala inesperada y los desbordamientos se rechazan. Además del hash por fila, el ensayo verifica cada préstamo contra las sumas del ledger y cada pago contra sus componentes. Los movimientos de interés, mora y cargo legal conservan tipo, metadatos, fecha e importes en el hash. Una discrepancia sintética de un centavo debe ser detectada y revertida. Se prueban referencias compuestas entre carteras y códigos repetidos en carteras independientes dentro de una transacción que se revierte. No se corrigen importes para conseguir coincidencias. En una conciliación real se deben usar decimales exactos por moneda y préstamo, y verificar los límites del motor antes de aprobar el corte.
+
+SQLite aplica afinidad numérica y no conserva necesariamente la representación decimal original. La conversión valida el texto que devuelve SQLite. No permite recuperar precisión perdida antes de la lectura. MariaDB conserva el tipo `DECIMAL` declarado y es la referencia del ensayo para esa precisión.
 
 Los informes contienen los tiempos observados de respaldo, restauración y transformación. Son mediciones de una muestra pequeña en este equipo y no estiman la duración del corte real. Los checks comerciales usan proyecciones sintéticas de Core. No demuestran una suscripción real ni sustituyen la validación de cobertura de Core en el corte.
 
@@ -85,12 +87,14 @@ Los resultados se encuentran en `reports/phase-5-regression-*.json` y `reports/p
 
 | Motor | Respaldo | Restauraciones A / B | Transformaciones A / B | Ensayo completo |
 | --- | ---: | ---: | ---: | ---: |
-| SQLite 3.46.0 en PHP | 0.036 s | 0.038 / 0.033 s | 8.379 / 7.367 s | 33.296 s |
-| MariaDB 11.4.13 | 0.469 s | 2.206 / 2.293 s | 20.751 / 16.252 s | 60.640 s |
+| SQLite 3.46.0 en PHP | 0.021 s | 0.021 / 0.064 s | 5.894 / 6.349 s | 24.896 s |
+| MariaDB 11.4.13 | 0.632 s | 2.071 / 1.944 s | 15.494 / 14.195 s | 51.459 s |
 
 El volcado SQLite usa Python 3.50.4. Los tiempos de restauración cubren la base de datos. El tiempo total incluye preparación y verificaciones. Se observaron 35 migraciones heredadas y 50 después de la transformación, incluida la migración de propiedad obligatoria. MariaDB conservó la definición `decimal(14,2)` de los saldos. SQLite utiliza afinidad numérica y no sustituye esa comprobación.
 
 El ensayo sintético cumple sus controles de restauración, integridad, repetición y aislamiento. Quedan pendientes el inventario vigente del origen real, la custodia y validación de sus archivos, el ensayo con copia autorizada y la aprobación del corte. La muestra pequeña no acredita tiempos ni compatibilidad de toda la producción.
+
+Las comprobaciones exactas se ejecutan con `php tools/migration/test_minor_units.php`. El [informe de preparación](caona-phase-5-readiness.md) define las condiciones pendientes y el procedimiento de ensayo autorizado.
 
 ## Aborto, reejecución y reversión
 

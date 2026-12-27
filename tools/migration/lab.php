@@ -48,6 +48,7 @@ try {
             (string) Illuminate\Support\Facades\DB::table('presto_phase5_lab_guard')->value('token')), 'server_guard');
     }
     require __DIR__.'/LegacyFixture.php';
+    require __DIR__.'/MinorUnits.php';
     require __DIR__.'/MigrationLab.php';
     $lab = new MigrationLab($root, $stage, $driver);
     $result = match ($argv[1] ?? '') {

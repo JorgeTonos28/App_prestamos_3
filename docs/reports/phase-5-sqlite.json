@@ -3,10 +3,10 @@
   "version": "3.46.0",
   "backup_client_version": "3.50.4",
   "image_id": null,
-  "backup_sha256": "2296205c7cdd2086c9f0585d2ff8a95e3c5c84a613e418a32102a6e6fa995db4",
-  "assets_zip_sha256": "300100287db3cd74207de94f379e2b69bffee709121c006c7288222f3d2d5c22",
-  "backup_seconds": 0.036,
-  "total_seconds": 33.296,
+  "backup_sha256": "e7dbcd0f85570a22131f4d0f49f9404a6a53b7fd6013bc9eb30624ee9faf84af",
+  "assets_zip_sha256": "de0e9d75cf1c87f0a5fb478d1c52bab8068c5f095673466cf436a6f76605a60c",
+  "backup_seconds": 0.021,
+  "total_seconds": 24.896,
   "source_unchanged": true,
   "source_logical_backup_unchanged": true,
   "tables": {
@@ -22,7 +22,7 @@
     },
     "loans": {
       "count": 5,
-      "sha256": "60c358fbecc9d02ad0687d0db22c33969fefdfb1e88a3232f0fa412104c83c0e",
+      "sha256": "ba108a96a4662d3ef5a7cb20795c97569104918237fe449c8921157d232d99d8",
       "minor_units": {
         "principal_initial": 492000,
         "principal_outstanding": 326600,
@@ -33,7 +33,7 @@
     },
     "payments": {
       "count": 4,
-      "sha256": "080a1ff9bdf69282473a9dc790cb1c634dcde8bbd71943f721a445ec4e391d14",
+      "sha256": "3a37ba55088a31a7069a1270978f328f9671f2d0cc2a471490e386d04814e954",
       "minor_units": {
         "amount": 197000,
         "applied_principal": 165900,
@@ -43,7 +43,7 @@
     },
     "loan_ledger_entries": {
       "count": 17,
-      "sha256": "a2bdfd31b989e31074d3be9a48e3d88d1fcba0e9b79131a92e62b637905af761",
+      "sha256": "c0b0b9abc1bcd772bca41104f5dc2afa9cbd82ac944adaf17be906a5635f9c43",
       "minor_units": {
         "amount": 326600,
         "principal_delta": 326600,
@@ -53,7 +53,7 @@
     },
     "loan_refinances": {
       "count": 1,
-      "sha256": "7e8d0bc3fa00f0f87ea9ad9e43202b1445818f2d3cf82b394aaf4c37d5a8e83c",
+      "sha256": "32a534404c9a03df70dde458f9ab596423bd76cb4df09df8bd28587d2b599d6c",
       "minor_units": {
         "payoff_amount": 112000
       }
@@ -65,12 +65,12 @@
     },
     "sms_notifications": {
       "count": 2,
-      "sha256": "58286363e3ab68f04fd41eaa9bdb76c77798ea63ffbaab4c44c63c6faac26500",
+      "sha256": "bb24ff33bedfaa01ea71f31d864b4e8c94d387528d2913173c926fac4e3289d4",
       "minor_units": []
     },
     "settings": {
       "count": 5,
-      "sha256": "134753c100a0b15cf58d44bcfc00447d0426747e129d53e24ea55f2f098c96be",
+      "sha256": "1a12acf96a4b3c2d40d584002438e092cc1df9c07df74e6b4d5275209b912819",
       "minor_units": []
     }
   },
@@ -80,8 +80,8 @@
   },
   "trials": {
     "trial_a": {
-      "restore_seconds": 0.038,
-      "upgrade_seconds": 8.379,
+      "restore_seconds": 0.021,
+      "upgrade_seconds": 5.894,
       "checks": {
         "ddl_interrupted_and_resumed": true,
         "ddl_table_persisted": true,
@@ -100,8 +100,8 @@
       "reconciled": true
     },
     "trial_b": {
-      "restore_seconds": 0.033,
-      "upgrade_seconds": 7.367,
+      "restore_seconds": 0.064,
+      "upgrade_seconds": 6.349,
       "checks": {
         "ddl_interrupted_and_resumed": true,
         "ddl_table_persisted": true,
