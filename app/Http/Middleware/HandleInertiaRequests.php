@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'tenantPublicId' => fn () => $request->attributes->get('tenant_public_id'),
             'tenantRole' => fn () => $request->attributes->get('tenant_role'),
+            'commercialEnabled' => fn () => config('commercial.enabled') === true,
             'settings' => $loadSettings,
             'smsPricing' => fn () => [
                 'test_mode' => (bool) config('services.labsmobile.test_mode', true),

@@ -20,7 +20,7 @@ class CaonaIdentityClient
             'client_id' => $config['client_id'],
             'redirect_uri' => $config['callback'],
             'response_type' => 'code',
-            'scope' => 'read:me',
+            'scope' => $this->requestedScopes(),
             'state' => $state,
             'code_challenge' => self::base64url(hash('sha256', $verifier, true)),
             'code_challenge_method' => 'S256',
@@ -53,10 +53,15 @@ class CaonaIdentityClient
         $token = is_array($body) ? ($body['access_token'] ?? null) : null;
         $expires = is_array($body) ? ($body['expires_in'] ?? null) : null;
         $type = is_array($body) ? ($body['token_type'] ?? null) : null;
-        $scope = is_array($body) ? ($body['scope'] ?? 'read:me') : null;
+        // OAuth may omit scope when it is identical to the requested scope.
+        $scope = is_array($body) ? ($body['scope'] ?? $this->requestedScopes()) : null;
+        $actual = is_string($scope) ? explode(' ', $scope) : [];
+        $expected = explode(' ', $this->requestedScopes());
+        sort($actual);
+        sort($expected);
         if (!is_string($token) || $token === '' || strlen($token) > 16384 || preg_match('/[\r\n\s]/', $token)
             || !is_int($expires) || $expires < 1 || !is_string($type) || strcasecmp($type, 'Bearer') !== 0
-            || $scope !== 'read:me') {
+            || $actual !== $expected) {
             throw new IdentityFailure();
         }
 
@@ -120,6 +125,13 @@ class CaonaIdentityClient
         }
 
         return ['origin' => $origin, 'callback' => $callback, 'client_id' => $id, 'client_secret' => $secret];
+    }
+
+    public function requestedScopes(): string
+    {
+        return config('commercial.enabled') === true
+            ? 'read:me billing:read billing:write billing:portal'
+            : 'read:me';
     }
 
     public static function base64url(string $bytes): string
