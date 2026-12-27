@@ -21,8 +21,8 @@ final readonly class CoreProfile
         // An explicit negative identity state denies access. An incomplete or
         // malformed response does not establish that a session was revoked.
         if ((is_array($email) && ($email['verified'] ?? null) === false)
-            || (is_array($account) && ((isset($account['status']) && $account['status'] !== 'active')
-                || (isset($account['type']) && $account['type'] !== 'individual')))) {
+            || (is_array($account) && (in_array($account['status'] ?? null, ['suspended', 'closed'], true)
+                || ($account['type'] ?? null) === 'organization'))) {
             throw new IdentityFailure();
         }
         if (!is_array($data) || !is_array($email) || !is_array($account)

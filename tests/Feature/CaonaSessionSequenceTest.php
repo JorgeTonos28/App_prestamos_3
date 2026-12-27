@@ -27,6 +27,8 @@ class CaonaSessionSequenceTest extends TestCase
     private bool $malformed = false;
     private bool $connectionFailure = false;
     private bool $revokeDuringProfile = false;
+    private string $accountStatus = 'active';
+    private string $accountType = 'individual';
 
     protected function setUp(): void
     {
@@ -52,7 +54,7 @@ class CaonaSessionSequenceTest extends TestCase
                 return Http::response($this->malformed ? ['unexpected' => true] : ['data' => [
                     'caona_user_id' => $this->subject, 'display_name' => 'Synthetic Person',
                     'email' => ['address' => 'person@example.test', 'verified' => true],
-                    'account' => ['public_id' => $this->account, 'type' => 'individual', 'status' => 'active'],
+                    'account' => ['public_id' => $this->account, 'type' => $this->accountType, 'status' => $this->accountStatus],
                 ]], $this->profileStatus);
             }
             if ($request->url() === 'https://core.test/oauth/revoke') {
@@ -121,6 +123,19 @@ class CaonaSessionSequenceTest extends TestCase
         $this->account = (string) Str::ulid();
         $this->getJson(route('tenants.index'))->assertUnauthorized();
         $this->assertGuest();
+    }
+
+    public function test_unknown_core_account_states_deny_without_destroying_the_session(): void
+    {
+        $user = $this->login();
+        $this->accountStatus = 'unknown';
+        $this->getJson(route('tenants.index'))->assertStatus(503);
+        $this->accountStatus = 'active';
+        $this->accountType = 'unknown';
+        $this->getJson(route('tenants.index'))->assertStatus(503);
+        $this->accountType = 'individual';
+        $this->get(route('tenants.index'))->assertOk();
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_changed_core_subject_denies_the_previous_session(): void
