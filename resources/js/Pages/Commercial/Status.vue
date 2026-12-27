@@ -6,6 +6,7 @@ defineProps({ mode: String, coveredUntil: String, graceUntil: String, cutoff: St
   reconciliationPending: Boolean, canRequestRecovery: Boolean, recoveryRequests: Array })
 const recoveryReference = ref('')
 const recoveryPurpose = ref('portability')
+const csrfToken = typeof document === 'undefined' ? '' : (document.querySelector('meta[name="csrf-token"]')?.content || '')
 const requestRecovery = () => router.post(route('portfolio.recovery.request'), {
   reference: recoveryReference.value, purpose: recoveryPurpose.value
 })
@@ -60,8 +61,10 @@ const date = value => value ? new Date(value).toLocaleString('es') : ''
         </form>
         <div v-for="item in recoveryRequests" :key="item.id">
           <span>{{ item.state === 'approved' ? 'Aprobada' : 'Pendiente de revisión' }} · vence {{ date(item.expires_at) }}</span>
-          <button v-if="item.state === 'approved'" class="ml-2 rounded border px-3"
-            @click="router.post(route('portfolio.recovery.download', item.id))">Descargar una vez</button>
+          <form v-if="item.state === 'approved'" method="post" :action="route('portfolio.recovery.download', item.id)" class="ml-2 inline">
+            <input type="hidden" name="_token" :value="csrfToken">
+            <button type="submit" class="rounded border px-3">Descargar una vez</button>
+          </form>
         </div>
       </section>
       <p class="text-sm text-surface-600">Para soporte adicional, contacta a la administración de Presto.</p>
