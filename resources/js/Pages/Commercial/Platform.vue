@@ -1,10 +1,15 @@
 <script setup>
-import { Link } from '@inertiajs/vue3'
+import { Link, router } from '@inertiajs/vue3'
+import { reactive } from 'vue'
 defineProps({ accounts: Object, tenants: Object, owners: Object, events: Array })
+const references = reactive({})
+const reconcile = tenant => router.post(route('platform.commercial.reconcile', tenant), { reference: references[tenant] })
 </script>
 <template>
   <main class="mx-auto max-w-6xl space-y-5 p-6">
     <h1 class="text-2xl font-semibold">Administración comercial</h1>
+    <p v-if="$page.props.flash?.success">{{ $page.props.flash.success }}</p>
+    <p v-if="$page.props.flash?.error" class="text-red-700">{{ $page.props.flash.error }}</p>
     <p>Información comercial de Sandbox. Esta vista no permite acceder a los datos financieros.</p>
     <div class="overflow-x-auto">
       <table class="w-full text-left">
@@ -13,7 +18,13 @@ defineProps({ accounts: Object, tenants: Object, owners: Object, events: Array }
           <tr v-for="a in accounts.data" :key="a.id" class="border-t">
             <td>{{ tenants[a.tenant_id] }}</td><td>{{ owners[a.tenant_id]?.join(', ') || '—' }}</td><td>{{ a.core_account_id || 'Pendiente' }}</td>
             <td>{{ a.state }}</td><td>{{ a.covered_until || '—' }}</td>
-            <td>{{ a.last_error || (a.verified_at ? 'Verificado '+a.verified_at : 'Pendiente') }}</td>
+            <td>{{ a.last_error || (a.verified_at ? 'Verificado '+a.verified_at : 'Pendiente') }}
+              <form v-if="a.can_admin_reconcile" class="space-y-1" @submit.prevent="reconcile(a.public_id)">
+                <label :for="'ref-'+a.public_id">Referencia de revisión</label>
+                <input :id="'ref-'+a.public_id" v-model="references[a.public_id]" required pattern="[A-Za-z0-9._-]{3,120}" class="border">
+                <button class="rounded border px-2">Conciliar transferencia sin participantes activos</button>
+              </form>
+            </td>
           </tr>
         </tbody>
       </table>

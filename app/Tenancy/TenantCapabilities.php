@@ -47,6 +47,7 @@ class TenantCapabilities
         'commercial.index' => 'commercial.view', 'commercial.bind' => 'commercial.manage',
         'commercial.checkout' => 'commercial.manage', 'commercial.return' => 'commercial.view',
         'commercial.portal' => 'commercial.manage', 'commercial.transfer' => 'commercial.manage',
+        'commercial.reconcile' => 'commercial.manage',
     ];
 
     public static function forRoute(?string $route): ?string

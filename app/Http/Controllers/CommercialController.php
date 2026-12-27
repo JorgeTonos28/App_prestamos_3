@@ -22,11 +22,13 @@ class CommercialController extends Controller
         $account = $this->service->current($tenant);
         $owner = $this->service->isOwner($tenant, $actor->id);
         abort_unless($owner, 403);
+        $transfer = $account ? $this->service->pending($account) : null;
+        $canReconcile = $transfer && in_array((int) $actor->id, [(int) $transfer->from_user_id, (int) $transfer->to_user_id], true);
         $primary = $account && (int) $account->owner_user_id === (int) $actor->id;
-        $canClaim = !$account || !$this->service->isOwner($tenant, (int) $account->owner_user_id);
+        $canClaim = !$account;
         $status = $catalog = null;
         $error = null;
-        if ($primary) {
+        if ($primary && !$transfer) {
             try {
                 $status = $this->service->fetch($tenant, $actor, $token, 'status');
                 $catalog = $this->service->fetch($tenant, $actor, $token, 'catalog');
@@ -46,7 +48,8 @@ class CommercialController extends Controller
         $owners = $primary ? TenantMembership::where('tenant_id', $tenant->id)->where('role', 'owner')->where('status', 'active')
             ->with('user:id,name,caona_user_id')->get()->filter(fn ($m) => $m->user?->isFederated())
             ->map(fn ($m) => ['id' => $m->user_id, 'name' => $m->user->name])->values() : [];
-        return Inertia::render('Commercial/Index', compact('status', 'catalog', 'error', 'primary', 'canClaim', 'owners'));
+        $transfer = $transfer ? ['state' => $transfer->state, 'blocker' => $transfer->blocker] : null;
+        return Inertia::render('Commercial/Index', compact('status', 'catalog', 'error', 'primary', 'canClaim', 'owners', 'transfer', 'canReconcile'));
     }
 
     public function bind(Request $request)
@@ -74,7 +77,8 @@ class CommercialController extends Controller
             return Inertia::location($url);
         } catch (CommercialFailure $failure) {
             if ($attempt) $this->service->updateAttempt($tenant, $actor, $attempt,
-                $failure->reason === 'offer_unavailable' ? 'failed' : 'uncertain');
+                in_array($failure->reason, ['offer_unavailable', 'coverage_too_close', 'tax_configuration_required'], true)
+                    ? 'failed' : 'uncertain');
             return redirect()->route('commercial.index')->with('error', $this->message($failure->reason));
         }
     }
@@ -98,11 +102,28 @@ class CommercialController extends Controller
 
     public function transfer(Request $request)
     {
-        [$tenant, $actor] = $this->context($request);
+        [$tenant, $actor, $token] = $this->context($request);
         $target = (int) $request->validate(['user_id' => ['required', 'integer', 'min:1']])['user_id'];
         try {
             $this->service->transfer($tenant, $actor, $target);
-            return redirect()->route('tenants.index')->with('success', 'La nueva persona propietaria debe confirmar el vínculo comercial.');
+            $result = $this->service->reconcile($tenant, $actor, $token);
+            return redirect()->route('commercial.index')->with('success',
+                $result->state === 'completed' ? 'Transferencia confirmada por Core.' : 'Transferencia pendiente de conciliación.');
+        } catch (CommercialFailure $failure) {
+            return redirect()->route('commercial.index')->with('error', $this->message($failure->reason));
+        }
+    }
+
+    public function reconcile(Request $request)
+    {
+        [$tenant, $actor, $token] = $this->context($request);
+        try {
+            $result = $this->service->reconcile($tenant, $actor, $token);
+            return redirect()->route('commercial.index')->with('success', match ($result->state) {
+                'completed' => 'Transferencia confirmada por Core.',
+                'canceled' => 'Transferencia cancelada.',
+                default => 'La transferencia sigue pendiente de conciliación.',
+            });
         } catch (CommercialFailure $failure) {
             return redirect()->route('commercial.index')->with('error', $this->message($failure->reason));
         }
@@ -136,6 +157,10 @@ class CommercialController extends Controller
             'checkout_pending' => 'Hay una contratación pendiente. Consulta su estado antes de cambiar de plan.',
             'core_conflict' => 'Core requiere revisar el vínculo o la contratación pendiente.',
             'core_forbidden' => 'Core no autorizó la operación. Revisa la sesión y el vínculo.',
+            'transfer_pending' => 'La transferencia está pendiente. Requiere conciliación antes de continuar.',
+            'coverage_too_close' => 'La cobertura termina pronto. Consulta el procedimiento de contratación con soporte.',
+            'tax_configuration_required', 'portal_configuration_required' => 'La configuración comercial de Core requiere revisión.',
+            'subscription_exists' => 'Ya existe una suscripción o contratación por conciliar.',
             default => 'No se pudo verificar la operación comercial. Intenta de nuevo más tarde.',
         };
     }
