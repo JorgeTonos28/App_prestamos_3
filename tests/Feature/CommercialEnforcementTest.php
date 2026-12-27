@@ -205,4 +205,15 @@ class CommercialEnforcementTest extends TestCase
         app(TenantContext::class)->run($a->id, fn () => $this->assertSame(0, $loan->ledgerEntries()->count()));
         app(TenantContext::class)->run($b->id, fn () => $this->assertGreaterThan(0, $active->ledgerEntries()->count()));
     }
+
+    public function test_recovery_keeps_the_daily_scheduler_eligibility_rules(): void
+    {
+        [$tenant, , $account, $loan] = $this->portfolio();
+        app(TenantContext::class)->run($tenant->id, fn () => $loan->update(['status' => 'under_adjustment']));
+        $account->update(['accrual_resume_requested_at' => now()]);
+        $this->enforce();
+        $this->assertSame(0, app(CommercialAccrualRecovery::class)->resume($tenant->id));
+        app(TenantContext::class)->run($tenant->id, fn () => $this->assertSame(0, $loan->ledgerEntries()->count()));
+        $this->assertNull($account->fresh()->accrual_resume_requested_at);
+    }
 }

@@ -20,7 +20,7 @@ class CommercialAccrualRecovery
             $this->access->assertWritable($tenant);
             $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
             if (!$account->accrual_resume_requested_at) return 0;
-            $ids = Loan::whereIn('status', ['active', 'under_adjustment'])->whereNull('consolidated_into_loan_id')
+            $ids = Loan::where('status', 'active')->whereNull('consolidated_into_loan_id')
                 ->where('id', '>', $account->accrual_resume_cursor)->orderBy('id')->limit($limit)->pluck('id');
             $count = 0;
             foreach ($ids as $id) {
@@ -28,7 +28,7 @@ class CommercialAccrualRecovery
                     $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
                     if (!$account->accrual_resume_requested_at || $account->accrual_resume_cursor >= $id) return;
                     $loan = Loan::whereKey($id)->lockForUpdate()->first();
-                    if ($loan && in_array($loan->status, ['active', 'under_adjustment'], true) && $loan->consolidated_into_loan_id === null) {
+                    if ($loan && $loan->status === 'active' && $loan->consolidated_into_loan_id === null) {
                         $this->payments->postAccrualsThroughDueDates($loan, now()->startOfDay());
                         $this->legal->moveToLegalIfNeeded($loan->fresh(), now()->startOfDay());
                         $this->legal->ensureLegalEntryFeeExists($loan->fresh(), now()->startOfDay());
@@ -42,7 +42,7 @@ class CommercialAccrualRecovery
                     $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
                     if (!$account->accrual_resume_requested_at) return;
                     // Another worker may have advanced the cursor while this batch was running.
-                    if (Loan::whereIn('status', ['active', 'under_adjustment'])->whereNull('consolidated_into_loan_id')
+                    if (Loan::where('status', 'active')->whereNull('consolidated_into_loan_id')
                         ->where('id', '>', $account->accrual_resume_cursor)->exists()) return;
                     $account->update(['accrual_resume_requested_at' => null, 'accrual_suspended_at' => null,
                         'accrual_resumed_at' => now(), 'accrual_resume_cursor' => 0]);
