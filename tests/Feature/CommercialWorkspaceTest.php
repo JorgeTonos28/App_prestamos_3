@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Identity\CaonaIdentityClient;
 use App\Identity\CoreProfile;
 use App\Models\CommercialCheckoutAttempt;
+use App\Models\CommercialOwnerTransfer;
 use App\Models\PlatformOperator;
 use App\Models\Tenant;
 use App\Models\TenantCommercialAccount;
@@ -33,6 +34,9 @@ class CommercialWorkspaceTest extends TestCase
     private ?string $coveredUntil = null;
     private array $tokenResponses = [];
     private string $checkoutState = 'completed';
+    private ?string $checkoutError = null;
+    private string $transferMode = 'committed';
+    private array $remoteTransfers = [];
 
     protected function setUp(): void
     {
@@ -67,10 +71,29 @@ class CommercialWorkspaceTest extends TestCase
             if ($proof['action'] === 'bind') {
                 $this->bindings[$tenant] ??= ['account_id' => (string) Str::ulid(), 'organization_id' => (string) Str::ulid()];
             }
+            if (in_array($proof['action'], ['transfer', 'transfer-cancel', 'transfer-admin-cancel'], true)) {
+                $id = $proof['transfer_id'];
+                $state = $this->remoteTransfers[$id] ?? null;
+                if ($state !== 'committed' && $state !== 'canceled') {
+                    $state = $proof['action'] !== 'transfer' ? 'canceled'
+                        : ($this->transferMode === 'lost' ? 'committed' : $this->transferMode);
+                    $this->remoteTransfers[$id] = $state;
+                }
+                if ($this->transferMode === 'lost') {
+                    $this->transferMode = 'committed';
+                    return Http::response([], 503);
+                }
+                return Http::response(['data' => $this->bindings[$tenant] + [
+                    'transfer_id' => $id, 'state' => $state, 'blocker' => $state === 'pending' ? 'checkout_unconfirmed' : null,
+                    'tenant' => $tenant, 'environment' => 'sandbox', 'owner' => $state === 'committed' ? $proof['to'] : $proof['from'],
+                    'revision' => $proof['revision'] + ($state === 'committed' ? 1 : 0),
+                ]]);
+            }
             if ($proof['action'] === 'catalog') return Http::response(['data' => [
                 'environment' => 'sandbox', 'tax_mode' => 'automatic',
                 'offers' => [['offer_id' => $this->offer, 'cadence' => 'monthly', 'amount' => 3900, 'months' => 1, 'discount_percent' => 0]],
             ]]);
+            if ($proof['action'] === 'checkout' && $this->checkoutError) return Http::response(['error' => ['code' => $this->checkoutError]], 409);
             if ($proof['action'] === 'checkout') return Http::response(['data' => [
                 'url' => $this->unsafeUrl ? 'https://evil.test/pay' : 'https://checkout.stripe.com/c/pay/synthetic',
             ]]);
@@ -168,20 +191,109 @@ class CommercialWorkspaceTest extends TestCase
         $this->signIn($this->owner, $tenant);
         $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
         $original = TenantCommercialAccount::sole()->core_account_id;
-        $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))
-            ->assertRedirect('https://checkout.stripe.com/c/pay/synthetic');
+        $this->transferMode = 'pending';
         $this->post(route('commercial.transfer'), ['user_id' => $next->id], $this->headers($tenant))->assertRedirect();
-        $this->get(route('commercial.index'))->assertOk();
+        $this->assertSame($this->owner->id, TenantCommercialAccount::sole()->owner_user_id);
+        $this->assertSame(1, TenantCommercialAccount::sole()->owner_revision);
+        $this->assertSame('pending', CommercialOwnerTransfer::sole()->state);
+        $this->get(route('commercial.index'))->assertOk()->assertInertia(fn ($page) => $page->where('transfer.blocker', 'checkout_unconfirmed'));
         $this->post(route('commercial.portal'), [], $this->headers($tenant))->assertRedirect();
+        $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))->assertRedirect();
         $this->owner = $next;
         $this->signIn($next, $tenant);
-        $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
+        $this->transferMode = 'committed';
+        unset($this->remoteTransfers[CommercialOwnerTransfer::sole()->id]);
+        $this->post(route('commercial.reconcile'), [], $this->headers($tenant))->assertRedirect();
         $this->assertSame($original, TenantCommercialAccount::sole()->core_account_id);
         $this->assertSame(2, TenantCommercialAccount::sole()->owner_revision);
-        $this->assertSame('expired', CommercialCheckoutAttempt::sole()->state);
+        $this->assertSame('completed', CommercialOwnerTransfer::sole()->state);
         $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))
             ->assertRedirect('https://checkout.stripe.com/c/pay/synthetic');
-        $this->assertDatabaseCount('commercial_checkout_attempts', 2);
+        $this->assertDatabaseCount('commercial_checkout_attempts', 1);
+    }
+
+    public function test_lost_core_confirmation_is_recovered_without_changing_owner_twice(): void
+    {
+        $tenant = $this->tenant($this->owner);
+        $next = $this->person();
+        TenantMembership::create(['tenant_id' => $tenant->id, 'user_id' => $next->id, 'role' => 'owner', 'status' => 'active']);
+        $this->signIn($this->owner, $tenant);
+        $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
+        $this->transferMode = 'lost';
+        $this->post(route('commercial.transfer'), ['user_id' => $next->id], $this->headers($tenant))->assertRedirect();
+        $this->assertSame($this->owner->id, TenantCommercialAccount::sole()->owner_user_id);
+        $this->assertSame('pending', CommercialOwnerTransfer::sole()->state);
+        TenantMembership::where('tenant_id', $tenant->id)->where('user_id', $this->owner->id)->update(['status' => 'revoked']);
+        $this->owner = $next;
+        $this->signIn($next, $tenant);
+        $this->post(route('commercial.reconcile'), [], $this->headers($tenant))->assertRedirect();
+        $this->assertSame($next->id, TenantCommercialAccount::sole()->owner_user_id);
+        $this->assertSame(2, TenantCommercialAccount::sole()->owner_revision);
+        $this->assertSame('completed', CommercialOwnerTransfer::sole()->state);
+        $this->assertCount(1, $this->remoteTransfers);
+    }
+
+    public function test_revoked_target_cancels_only_after_core_confirmation(): void
+    {
+        $tenant = $this->tenant($this->owner);
+        $next = $this->person();
+        TenantMembership::create(['tenant_id' => $tenant->id, 'user_id' => $next->id, 'role' => 'owner', 'status' => 'active']);
+        $this->signIn($this->owner, $tenant);
+        $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
+        $this->transferMode = 'pending';
+        $this->post(route('commercial.transfer'), ['user_id' => $next->id], $this->headers($tenant))->assertRedirect();
+        TenantMembership::where('tenant_id', $tenant->id)->where('user_id', $next->id)->update(['status' => 'revoked']);
+        $this->post(route('commercial.reconcile'), [], $this->headers($tenant))->assertRedirect();
+        $this->assertSame('canceled', CommercialOwnerTransfer::sole()->state);
+        $this->assertSame($this->owner->id, TenantCommercialAccount::sole()->owner_user_id);
+        $this->assertSame(1, TenantCommercialAccount::sole()->owner_revision);
+    }
+
+    public function test_orphan_recovery_requires_platform_authority_and_target_confirmation(): void
+    {
+        $tenant = $this->tenant($this->owner);
+        $next = $this->person();
+        $operator = $this->person();
+        TenantMembership::create(['tenant_id' => $tenant->id, 'user_id' => $next->id, 'role' => 'owner', 'status' => 'active']);
+        $this->signIn($this->owner, $tenant);
+        $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
+        TenantMembership::where('tenant_id', $tenant->id)->where('user_id', $this->owner->id)->update(['status' => 'revoked']);
+        $args = ['tenant' => $tenant->public_id, 'operator' => $operator->caona_user_id,
+            'target' => $next->caona_user_id, 'reference' => 'TEST-RECOVERY'];
+        $this->artisan('platform:recover-commercial-owner', $args + ['--apply' => true])->assertFailed();
+        PlatformOperator::create(['user_id' => $operator->id, 'active' => true, 'authorization_ref' => 'TEST-OP']);
+        $this->artisan('platform:recover-commercial-owner', $args)->assertSuccessful();
+        $this->assertDatabaseCount('commercial_owner_transfers', 0);
+        $this->artisan('platform:recover-commercial-owner', $args + ['--apply' => true])->assertSuccessful();
+        $this->assertSame($this->owner->id, TenantCommercialAccount::sole()->owner_user_id);
+        $this->owner = $next;
+        $this->signIn($next, $tenant);
+        $this->post(route('commercial.reconcile'), [], $this->headers($tenant))->assertRedirect();
+        $this->assertSame($next->id, TenantCommercialAccount::sole()->owner_user_id);
+        $this->assertSame('completed', CommercialOwnerTransfer::sole()->state);
+    }
+
+    public function test_platform_operator_can_reconcile_only_when_both_participants_are_revoked(): void
+    {
+        $tenant = $this->tenant($this->owner);
+        $next = $this->person();
+        $operator = $this->person();
+        PlatformOperator::create(['user_id' => $operator->id, 'active' => true, 'authorization_ref' => 'TEST-OP']);
+        TenantMembership::create(['tenant_id' => $tenant->id, 'user_id' => $next->id, 'role' => 'owner', 'status' => 'active']);
+        $this->signIn($this->owner, $tenant);
+        $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
+        $this->transferMode = 'pending';
+        $this->post(route('commercial.transfer'), ['user_id' => $next->id], $this->headers($tenant))->assertRedirect();
+        $this->owner = $operator;
+        $this->signIn($operator, $tenant);
+        $this->post(route('platform.commercial.reconcile', $tenant->public_id), ['reference' => 'TEST-REVIEW'])->assertRedirect();
+        $this->assertSame('pending', CommercialOwnerTransfer::sole()->state);
+        TenantMembership::where('tenant_id', $tenant->id)->update(['status' => 'revoked']);
+        $this->post(route('platform.commercial.reconcile', $tenant->public_id), ['reference' => 'TEST-REVIEW'])->assertRedirect();
+        $this->assertSame('canceled', CommercialOwnerTransfer::sole()->state);
+        $this->assertSame(1, TenantCommercialAccount::sole()->owner_revision);
+        $this->assertDatabaseHas('commercial_events', ['event' => 'owner.transfer_admin_reconciled', 'actor_user_id' => $operator->id]);
+        $this->getJson(route('loans.index'))->assertForbidden();
     }
 
     public function test_platform_operator_has_no_implicit_financial_access(): void
@@ -214,7 +326,7 @@ class CommercialWorkspaceTest extends TestCase
         $this->assertTrue($account->valid_until->lessThanOrEqualTo($account->covered_until));
         $this->unavailable = true;
         $this->get(route('commercial.index'))->assertOk();
-        $this->assertSame('unknown', $account->fresh()->state);
+        $this->assertSame('core_unavailable', $account->fresh()->state);
         $this->assertNull($account->fresh()->valid_until);
     }
 
@@ -247,6 +359,28 @@ class CommercialWorkspaceTest extends TestCase
         $this->get(route('commercial.index'))->assertOk();
         $this->assertSame('expired', $first->fresh()->state);
         $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))->assertRedirect();
+        $this->assertDatabaseCount('commercial_checkout_attempts', 2);
+    }
+
+    public function test_short_manual_coverage_rejection_is_definitive_and_grants_nothing(): void
+    {
+        $tenant = $this->tenant($this->owner);
+        $this->signIn($this->owner, $tenant);
+        $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
+        $this->commercialState = 'manual';
+        $this->coveredUntil = now()->addHours(47)->toIso8601String();
+        $this->get(route('commercial.index'))->assertOk();
+        $this->checkoutError = 'coverage_too_close';
+        $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))
+            ->assertRedirect()->assertSessionHas('error');
+        $this->assertSame('failed', CommercialCheckoutAttempt::sole()->state);
+        $this->assertSame('sync_pending', TenantCommercialAccount::sole()->state);
+        $this->assertNull(TenantCommercialAccount::sole()->valid_until);
+        $this->get(route('commercial.index'))->assertOk();
+        $this->assertSame('manual', TenantCommercialAccount::sole()->state);
+        $this->checkoutError = null;
+        $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))
+            ->assertRedirect('https://checkout.stripe.com/c/pay/synthetic');
         $this->assertDatabaseCount('commercial_checkout_attempts', 2);
     }
 }
