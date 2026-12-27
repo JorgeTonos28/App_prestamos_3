@@ -55,6 +55,7 @@ class CommercialConcurrencyMariaTest extends TestCase
             DB::table('tenants')->where('id', $id)->delete();
             DB::table('users')->whereIn('id', $this->users)->delete();
         }
+        \Carbon\Carbon::setTestNow();
         parent::tearDown();
     }
 
@@ -88,8 +89,8 @@ class CommercialConcurrencyMariaTest extends TestCase
                 'CACHE_STORE' => 'array', 'SESSION_DRIVER' => 'array', 'MAIL_MAILER' => 'array'];
             foreach ($operations as $operation) {
                 $process = new Process([PHP_BINARY, '-d', 'extension=sodium', base_path('tests/Support/commercial-race-worker.php')], base_path(), $env);
-                $process->setInput(json_encode($operation + ['tenant' => $this->tenant->id], JSON_THROW_ON_ERROR));
-                $process->setTimeout(30);
+                $process->setInput(json_encode($operation + ['tenant' => $this->tenant->id, 'clock' => \Carbon\Carbon::hasTestNow() ? now()->toIso8601String() : null], JSON_THROW_ON_ERROR));
+                $process->setTimeout(180);
                 $process->start();
                 $processes[] = $process;
             }
@@ -157,6 +158,7 @@ class CommercialConcurrencyMariaTest extends TestCase
 
     public function test_concurrent_recovery_posts_each_contractual_period_once(): void
     {
+        \Carbon\Carbon::setTestNow(now());
         [$owner] = $this->fixture();
         $this->financialFixture = true;
         config(['tenancy.enabled' => true, 'commercial.legacy_development_writes' => true]);
@@ -170,14 +172,25 @@ class CommercialConcurrencyMariaTest extends TestCase
                 'enable_late_fees' => true, 'late_fee_daily_amount' => 10, 'late_fee_grace_period' => 0,
                 'legal_auto_enabled' => false]);
         });
+        app(\App\Tenancy\TenantContext::class)->run($this->tenant->id, function () use ($loan) {
+            for ($i = 1; $i <= 105; $i++) {
+                $copy = $loan->replicate(['code']);
+                $copy->code = 'RACE-'.$i;
+                $copy->modality = 'monthly';
+                $copy->save();
+            }
+        });
         TenantCommercialAccount::where('tenant_id', $this->tenant->id)->update([
-            'state' => 'active', 'verified_at' => now(), 'valid_until' => now()->addSeconds(30),
-            'covered_until' => now()->addMonth(), 'accrual_suspended_at' => now()->subMonth(),
+            'state' => 'active', 'policy_state' => 'active', 'verified_at' => now(), 'valid_until' => now()->addSeconds(30),
+            'covered_until' => now()->addMonth(), 'history_guard_started_at' => now()->subMonths(2), 'accrual_suspended_at' => now()->subMonth(),
             'accrual_resume_requested_at' => now(),
         ]);
         $this->assertSame(['ok', 'ok'], $this->race([
             ['operation' => 'resume', 'actor' => $owner], ['operation' => 'resume', 'actor' => $owner],
         ]));
+        config(['tenancy.enabled' => true, 'commercial.enabled' => true, 'commercial.legacy_development_writes' => false]);
+        app(\App\Commercial\CommercialAccrualRecovery::class)->resume($this->tenant->id, 100);
+        $this->assertSame(106, DB::table('loan_ledger_entries')->where('tenant_id', $this->tenant->id)->distinct()->count('loan_id'));
         $entries = DB::table('loan_ledger_entries')->where('loan_id', $loan->id)->get();
         $this->assertGreaterThan(0, $entries->count());
         $this->assertSame($entries->count(), $entries->groupBy(fn ($entry) => $entry->type.'|'.$entry->occurred_at)->count());

@@ -16,6 +16,9 @@ if (!app()->environment('testing') || (string) env('PRESTO_ISOLATED_MARIADB') !=
     || ($connection['database'] ?? null) !== 'presto_phase1_audit_test'
     || !empty($connection['url']) || !empty($connection['unix_socket'])) exit(2);
 
+// This isolated identity fixture has no commercial account.
+config(['commercial.legacy_development_writes' => true]);
+
 try {
     $input = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
     $profile = new CoreProfile($input['subject'], 'Synthetic', $input['email'], $input['account']);

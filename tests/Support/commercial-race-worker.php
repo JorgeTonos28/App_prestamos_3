@@ -21,6 +21,7 @@ if (!app()->environment('testing') || (string) env('PRESTO_ISOLATED_MARIADB') !=
 
 try {
     $input = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+    if ($input['clock'] ?? null) \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse($input['clock']));
     $tenant = Tenant::findOrFail($input['tenant']);
     $actor = User::findOrFail($input['actor']);
     config(['caona.enabled' => true]);
