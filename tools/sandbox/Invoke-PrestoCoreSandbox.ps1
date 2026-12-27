@@ -141,6 +141,9 @@ try {
     } elseif ($Lifecycle) {
         # Only a fixed vocabulary may leave the protected child process.
         $allowed = @('bootstrap', 'migration', 'catalog', 'catalog_publish', 'workspace', 'checkout', 'checkout_retry', 'hosted_checkout', 'hosted_confirm', 'portal', 'clock', 'subscription', 'manual_coverage', 'manual_checkout', 'signed_event', 'event_lookup', 'event_handler', 'event_projection', 'event_manual', 'duplicate_event', 'cancellation', 'deferred_charge', 'deferred_sync', 'deferred_paid', 'deferred_status', 'renewal', 'failed_payment', 'failed_renewal_grace', 'reactivation', 'cleanup', 'cleanup_subscription', 'cleanup_customer', 'cleanup_clock')
+        $allowed += @('failed_renewal_event_lookup', 'failed_renewal_signature', 'failed_renewal_policy', 'failed_renewal_deadline')
+        $allowed += @('pending','unknown','suspended','active','blocked','none','other' | ForEach-Object { 'failed_renewal_policy_'+$_ })
+        $allowed += @('exists','processed','subscription','period','event_time','status','paid_through','not_canceled' | ForEach-Object { 'failed_renewal_check_'+$_ })
         $allowed += @(10..29 | ForEach-Object { "hosted_$_" })
         $allowed += @('hosted_expired', 'hosted_open', 'hosted_unpaid', 'hosted_observe', 'hosted_sync', 'hosted_status')
         foreach ($action in @('checkout', 'checkout_retry', 'portal')) {

@@ -334,7 +334,7 @@ try {
         || $localSub->status === App\Enums\SubscriptionStatus::Unpaid);
     reportStage($stage);
 
-    $stage = 'failed_renewal_grace';
+    $stage = 'failed_renewal_event_lookup';
     // Use a real Test invoice event and the normal signed webhook path.
     $failureEvent = null;
     for ($attempt = 0; $attempt < 10 && $failureEvent === null; $attempt++) {
@@ -353,6 +353,7 @@ try {
         if ($failureEvent === null) sleep(2);
     }
     ensure($failureEvent !== null);
+    $stage = 'failed_renewal_signature';
     $payload = $failureEvent->toJSON();
     $timestamp = time();
     $signature = 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$payload, config('billing.stripe.webhook_secret'));
@@ -361,9 +362,27 @@ try {
     $response = app(App\Http\Controllers\Webhooks\StripeWebhookController::class)($webhook,
         app(App\Services\Billing\BillingConfiguration::class), app(App\Actions\Audit\RecordAuditEvent::class), 'sandbox');
     ensure($response->getStatusCode() === 200);
+    $stage = 'failed_renewal_policy';
     $policy = $commercial->serviceStatus($second->fresh(), $coreApp)['operational_policy'];
+    if ($policy['state'] !== 'grace') {
+        $state = in_array($policy['state'], ['pending','unknown','suspended','active','blocked','none'], true) ? $policy['state'] : 'other';
+        reportStage('failed_renewal_policy_'.$state, 'failed');
+        $evidence = App\Models\BillingEvent::where('external_event_id', $failureEvent->id)->first();
+        $checks = [
+            'exists' => $evidence !== null,
+            'processed' => $evidence?->status === App\Enums\BillingEventStatus::Processed,
+            'subscription' => $evidence?->related_subscription_id === $sub->id,
+            'period' => $evidence?->renewal_period_start?->timestamp === $nextEnd,
+            'event_time' => $evidence?->event_created_at?->timestamp >= $nextEnd,
+            'status' => in_array($localSub->status, [App\Enums\SubscriptionStatus::PastDue, App\Enums\SubscriptionStatus::Unpaid], true),
+            'paid_through' => $localSub->confirmed_paid_through?->timestamp === $nextEnd,
+            'not_canceled' => !$localSub->cancel_at_period_end && !$localSub->canceled_at && !$localSub->ended_at,
+        ];
+        foreach ($checks as $name => $ok) if (!$ok) reportStage('failed_renewal_check_'.$name, 'failed');
+    }
+    $stage = 'failed_renewal_deadline';
     ensure($policy['state'] === 'grace' && Carbon\CarbonImmutable::parse($policy['suspension_at'])->timestamp === $nextEnd + 72 * 3600);
-    reportStage($stage);
+    reportStage('failed_renewal_grace');
 
     $stage = 'reactivation';
     $stripe->subscriptions->update($sub->id, ['default_payment_method' => $method->id]);
