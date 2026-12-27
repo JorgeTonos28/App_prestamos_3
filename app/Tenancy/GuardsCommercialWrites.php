@@ -14,7 +14,7 @@ trait GuardsCommercialWrites
                 && (int) $model->tenant_id !== app(TenantContext::class)->id()) {
                 throw new \App\Commercial\CommercialWriteDenied('tenant_required');
             }
-            app(CommercialAccess::class)->assertMutation();
+            app(CommercialAccess::class)->assertMutation($model);
         };
         static::saving($guard);
         static::deleting($guard);

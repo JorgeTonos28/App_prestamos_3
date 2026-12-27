@@ -54,9 +54,7 @@ class WorkspaceCommercialService
                 // A transport failure cannot erase a previously observed security block.
                 $state = $current->state === 'blocked' ? 'blocked'
                     : ($failure instanceof CommercialFailure && $failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending');
-                $current->update(['state' => $state, 'covered_until' => null, 'valid_until' => null,
-                    'accrual_suspended_at' => $current->accrual_suspended_at ?? now(),
-                    'accrual_resume_requested_at' => null, 'accrual_resume_cursor' => 0]);
+                $current->update(['state' => $state, 'valid_until' => null]);
             }, 3);
         }
     }
@@ -212,9 +210,7 @@ class WorkspaceCommercialService
             } catch (CommercialFailure $failure) {
                 $account->update(['state' => $account->state === 'blocked' ? 'blocked'
                         : ($failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending'),
-                    'covered_until' => null, 'valid_until' => null, 'last_error' => $failure->reason,
-                    'accrual_suspended_at' => $account->accrual_suspended_at ?? now(),
-                    'accrual_resume_requested_at' => null, 'accrual_resume_cursor' => 0]);
+                    'valid_until' => null, 'last_error' => $failure->reason]);
                 $this->audit->record('core.request_failed', $tenant->id, $actor->id, ['reason' => $failure->reason]);
                 // Commit the invalidation before propagating the safe error.
                 return ['_failure' => $failure->reason];
@@ -316,36 +312,66 @@ class WorkspaceCommercialService
             || ($account->core_organization_id && $account->core_organization_id !== $data['organization_id'])) {
             throw new CommercialFailure('binding_conflict');
         }
-        try {
-            $verified = CarbonImmutable::parse($data['verified_at'] ?? '');
-            $until = CarbonImmutable::parse($data['valid_until'] ?? '');
-            $covered = isset($data['covered_until']) ? CarbonImmutable::parse($data['covered_until']) : null;
-        } catch (\Throwable) { throw new CommercialFailure('invalid_core_response'); }
-        if (!isset($data['verified_at'], $data['valid_until']) || $verified->isAfter(now()->addSeconds(5))
-            || $verified->isBefore(now()->subMinutes(2)) || !$until->isAfter(now())
-            || $until->isAfter($verified->addSeconds(35))) throw new CommercialFailure('invalid_core_response');
-        if (in_array($data['state'], ['active', 'canceling', 'manual'], true)) {
-            if (!$covered || !$covered->isAfter(now())) throw new CommercialFailure('invalid_core_response');
-            if ($covered->isBefore($until)) $until = $covered;
+        $policy = $data['operational_policy'] ?? null;
+        if (!is_array($policy) || ($policy['revision'] ?? null) !== 1
+            || !in_array($policy['state'] ?? null, ['active','grace','suspended','blocked','none','pending','unknown'], true)) {
+            throw new CommercialFailure('invalid_core_response');
         }
-        $maximum = min($verified->addSeconds(30), CarbonImmutable::now()->addSeconds(30));
-        if ($until->isAfter($maximum)) $until = $maximum;
+        $date = static function ($value): ?CarbonImmutable {
+            if ($value === null) return null;
+            if (!is_string($value) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)$/D', $value)) {
+                throw new CommercialFailure('invalid_core_response');
+            }
+            try { return CarbonImmutable::parse($value)->utc(); }
+            catch (\Throwable) { throw new CommercialFailure('invalid_core_response'); }
+        };
+        $verified = $date($data['verified_at'] ?? null);
+        $until = $date($data['valid_until'] ?? null);
+        $covered = $date($data['covered_until'] ?? null);
+        $started = $date($data['coverage_started_at'] ?? null);
+        $ended = $date($policy['coverage_ended_at'] ?? null);
+        $grace = $date($policy['grace_until'] ?? null);
+        $cutoff = $date($policy['suspension_at'] ?? null);
+        $mode = $policy['state'];
+        if (!$verified || !$until || $verified->isAfter(now()->addSeconds(5)) || $verified->isBefore(now()->subMinutes(2))
+            || !$until->isAfter(now()) || $until->isAfter($verified->addSeconds(35))
+            || ($mode === 'active' && (!$covered || !$covered->isFuture() || !$started || $started->isAfter($verified)))
+            || ($mode === 'grace' && (!$ended || !$grace || !$cutoff || $ended->isFuture() || !$grace->isFuture()
+                || !$grace->equalTo($cutoff) || $grace->isAfter($ended->addHours(168))))
+            || ($mode === 'suspended' && (!$ended || !$cutoff || $cutoff->isFuture() || $cutoff->isBefore($ended)))
+            || ($data['state'] === 'blocked' && $mode !== 'blocked')) throw new CommercialFailure('invalid_core_response');
+        $until = min($until, $verified->addSeconds(30), CarbonImmutable::now()->addSeconds(30));
+        if ($mode === 'active') $until = min($until, $covered);
+        if ($mode === 'grace') $until = min($until, $grace);
         if ($account->core_owner_revision !== $account->owner_revision) {
-            // Core has confirmed the new owner and checked outstanding hosted operations.
             CommercialCheckoutAttempt::where('commercial_account_id', $account->id)
                 ->where('owner_revision', '<', $account->owner_revision)->whereIn('state', self::OPEN)
                 ->update(['state' => 'expired']);
         }
-        $positive = in_array($data['state'], ['active', 'canceling', 'manual'], true);
         $suspended = $account->accrual_suspended_at;
-        if (!$positive && $account->verified_at) $suspended ??= now();
-        if ($positive && $account->covered_until && !$account->covered_until->isFuture()) $suspended ??= now();
-        $resume = $positive && $suspended && !$account->accrual_resume_requested_at;
+        $previousDeadline = $account->grace_until ?? $account->covered_until;
+        $gap = $mode === 'active' && $previousDeadline && !$previousDeadline->isFuture()
+            && $started && $started->isAfter($previousDeadline);
+        if ($mode === 'suspended') {
+            $suspended = $cutoff;
+            app(HistoricalPortfolio::class)->freeze($account, $cutoff);
+        } elseif ($gap && !$suspended) {
+            // A renewal may be discovered after the interruption. Preserve the effective cutoff.
+            $suspended = $previousDeadline;
+            app(HistoricalPortfolio::class)->freeze($account, $previousDeadline);
+        }
+        $resume = $mode === 'active' && $suspended && !$account->accrual_resume_requested_at;
+        $guard = $account->history_guard_started_at;
+        if (in_array($mode, ['active','grace'], true)) $guard ??= now();
         $account->update(['core_account_id' => $data['account_id'], 'core_organization_id' => $data['organization_id'],
-            'core_owner_revision' => $account->owner_revision,
-            'state' => $data['state'], 'covered_until' => in_array($data['state'], ['active', 'canceling', 'manual'], true) ? $covered : null, 'verified_at' => $verified,
-            'valid_until' => $until, 'last_error' => null, 'accrual_suspended_at' => $suspended,
-            'accrual_resume_requested_at' => !$positive ? null : ($resume ? now() : $account->accrual_resume_requested_at),
-            'accrual_resume_cursor' => !$positive || $resume ? 0 : $account->accrual_resume_cursor]);
+            'core_owner_revision' => $account->owner_revision, 'state' => $data['state'], 'policy_state' => $mode,
+            'covered_until' => $covered, 'coverage_ended_at' => $ended, 'grace_until' => $grace,
+            'suspension_at' => $cutoff ?? ($mode === 'active' ? $account->suspension_at : null),
+            'verified_at' => $verified, 'valid_until' => $until, 'last_error' => null,
+            'history_guard_started_at' => $guard, 'accrual_suspended_at' => $suspended,
+            'accrual_resume_requested_at' => $resume ? now() : $account->accrual_resume_requested_at,
+            'accrual_resume_cursor' => $resume ? 0 : $account->accrual_resume_cursor,
+            'reconciliation_required_at' => $resume ? now() : $account->reconciliation_required_at,
+            'reconciliation_confirmed_at' => $resume ? null : $account->reconciliation_confirmed_at]);
     }
 }

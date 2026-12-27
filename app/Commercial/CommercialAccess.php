@@ -3,17 +3,21 @@
 namespace App\Commercial;
 
 use App\Models\Loan;
+use App\Models\LoanLedgerEntry;
 use App\Models\Tenant;
 use App\Models\TenantCommercialAccount;
 use App\Models\TenantMembership;
 use App\Tenancy\TenantCapabilities;
 use App\Tenancy\TenantContext;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class CommercialAccess
 {
     private int $depth = 0;
+    private ?string $purpose = null;
+
     public function legacy(): bool
     {
         return app()->environment('local', 'testing') && config('commercial.legacy_development_writes') === true;
@@ -26,57 +30,83 @@ class CommercialAccess
         if (!$tenant || $tenant->status !== 'active') return 'blocked';
         if (config('commercial.enabled') !== true) return 'sync_pending';
         $account = TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', 'sandbox')->first();
-        if (!$account) return 'unknown';
+        if (!$account) return 'none';
         if (!TenantMembership::where('tenant_id', $tenantId)->where('user_id', $account->owner_user_id)
             ->where('role', 'owner')->where('status', 'active')->exists()) return 'sync_pending';
-        if ($refresh && !$this->fresh($account) && DB::transactionLevel() === 0) {
+        $policy = app(CommercialPolicy::class);
+        if ($refresh && !$policy->fresh($account) && DB::transactionLevel() === 0) {
             app(WorkspaceCommercialService::class)->refreshOperationalProjection($tenant);
             $account->refresh();
         }
-        if ($account->state === 'blocked') return 'blocked';
-        if (!$this->fresh($account)) return $account->state === 'core_unavailable' ? 'core_unavailable' : 'sync_pending';
-        return $account->state;
-    }
-
-    private function fresh(TenantCommercialAccount $account): bool
-    {
-        return $account->core_account_id && $account->core_organization_id
-            && $account->owner_revision === $account->core_owner_revision
-            && $account->verified_at && $account->valid_until && $account->valid_until->isFuture()
-            && !$account->valid_until->isAfter($account->verified_at->addSeconds(30))
-            && (!$account->covered_until || !$account->valid_until->isAfter($account->covered_until));
+        return $policy->mode($account);
     }
 
     public function assertWritable(int $tenantId): void
     {
         $state = $this->decision($tenantId);
-        if (!in_array($state, ['active', 'canceling', 'manual'], true)) throw new CommercialWriteDenied($state);
-        $account = TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', 'sandbox')->first();
-        if (!$this->legacy() && (!$account?->covered_until || !$account->covered_until->isFuture())) {
-            throw new CommercialWriteDenied('expired');
+        if (!in_array($state, ['active', 'grace'], true)) throw new CommercialWriteDenied($state);
+    }
+
+    public function assertMessaging(int $tenantId): void
+    {
+        $this->assertWritable($tenantId);
+        if (!$this->legacy() && TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', 'sandbox')
+            ->whereNotNull('reconciliation_required_at')->whereNull('reconciliation_confirmed_at')->exists()) {
+            throw new CommercialWriteDenied('reconciliation_pending');
         }
     }
 
-    public function assertMutation(): void
+    private function assertPurpose(int $tenantId, string $purpose): void
+    {
+        $state = $this->decision($tenantId);
+        $allowed = match ($purpose) {
+            'continuity' => ['active', 'grace', 'suspended'],
+            'recovery' => ['reactivating'],
+            default => [],
+        };
+        if (!in_array($state, $allowed, true)) throw new CommercialWriteDenied($state);
+    }
+
+    public function assertMutation(?Model $model = null): void
     {
         if ($this->legacy()) return;
         $id = app(TenantContext::class)->id();
         if (!$id || $this->depth < 1 || DB::transactionLevel() < 1) throw new CommercialWriteDenied('transaction_required');
-        $this->assertWritable($id);
+        if ($this->purpose !== null) {
+            if (!$model instanceof Loan && !$model instanceof LoanLedgerEntry) throw new CommercialWriteDenied('internal_resource');
+            $this->assertPurpose($id, $this->purpose);
+        } else {
+            $this->assertWritable($id);
+        }
     }
 
-    // The account row serializes projection changes with financial commits.
     public function run(int $tenantId, Closure $operation): mixed
     {
+        return $this->transaction($tenantId, null, $operation);
+    }
+
+    // Only the named financial engines and recovery coordinator enter these capabilities.
+    public function runInternal(int $tenantId, string $purpose, Closure $operation): mixed
+    {
+        if (!in_array($purpose, ['continuity', 'recovery'], true)) throw new CommercialWriteDenied('internal_resource');
+        return $this->transaction($tenantId, $purpose, $operation);
+    }
+
+    private function transaction(int $tenantId, ?string $purpose, Closure $operation): mixed
+    {
         if ($this->legacy()) return $operation();
-        $context = app(TenantContext::class)->id();
-        if ($context !== $tenantId) throw new CommercialWriteDenied('tenant_required');
-        $this->assertWritable($tenantId);
-        return DB::transaction(function () use ($tenantId, $operation) {
+        if (app(TenantContext::class)->id() !== $tenantId) throw new CommercialWriteDenied('tenant_required');
+        $check = fn () => $purpose === null ? $this->assertWritable($tenantId) : $this->assertPurpose($tenantId, $purpose);
+        $check();
+        if ($this->depth > 0) {
+            if ($this->purpose !== $purpose) throw new CommercialWriteDenied('capability_mismatch');
+            return $operation();
+        }
+        return DB::transaction(function () use ($tenantId, $purpose, $operation, $check) {
             $tenant = Tenant::whereKey($tenantId)->lockForUpdate()->first();
             $account = TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', 'sandbox')->lockForUpdate()->first();
             if (!$tenant || $tenant->status !== 'active' || !$account) throw new CommercialWriteDenied('blocked');
-            if (!app()->runningInConsole() && request()->user()) {
+            if ($purpose === null && !app()->runningInConsole() && request()->user()) {
                 $membership = TenantMembership::where('tenant_id', $tenantId)->where('user_id', request()->user()->id)
                     ->where('status', 'active')->first();
                 $capability = request()->attributes->get('tenant_capability');
@@ -84,15 +114,21 @@ class CommercialAccess
                     throw new CommercialWriteDenied('membership_revoked');
                 }
             }
-            $this->assertWritable($tenantId);
+            $check();
+            if ($purpose === 'continuity' && $this->decision($tenantId) === 'suspended' && $account->suspension_at) {
+                app(HistoricalPortfolio::class)->freeze($account, $account->suspension_at);
+            }
             $this->depth++;
+            $this->purpose = $purpose;
             try {
                 $result = $operation();
-                // A transaction crossing the confirmed deadline rolls back in full.
-                $this->assertWritable($tenantId);
+                // A transaction crossing a verified deadline rolls back.
+                $check();
+                $account->update(['last_domain_write_at' => now()->format('Y-m-d H:i:s.u')]);
                 return $result;
             } finally {
                 $this->depth--;
+                $this->purpose = null;
             }
         }, 3);
     }
@@ -102,11 +138,10 @@ class CommercialAccess
         if ($this->legacy()) return $operation($loan);
         $tenantId = app(TenantContext::class)->id();
         if (!$tenantId || (int) $loan->tenant_id !== $tenantId) throw new CommercialWriteDenied('tenant_required');
-        $result = $this->run($tenantId, function () use ($loan, $operation) {
-            $locked = Loan::whereKey($loan->id)->lockForUpdate()->firstOrFail();
-            return $operation($locked);
-        });
-        // Existing engines also rely on the caller's loan reflecting posted entries.
+        $locked = function () use ($loan, $operation) {
+            return $operation(Loan::whereKey($loan->id)->lockForUpdate()->firstOrFail());
+        };
+        $result = $this->depth > 0 ? $locked() : $this->run($tenantId, $locked);
         $loan->refresh();
         return $result;
     }
