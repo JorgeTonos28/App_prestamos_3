@@ -18,3 +18,5 @@ Schedule::command('tenants:run loans:send-overdue-sms')->everyMinute()->withoutO
 Schedule::command('tenants:run loans:update-legal-status')->dailyAt('07:30');
 Schedule::command('tenants:run loans:send-admin-status-summary')->dailyAt('08:15');
 Schedule::command('tenants:run loans:daily-accrual')->dailyAt('01:00')->withoutOverlapping();
+
+Schedule::command('invitations:expire')->hourly()->withoutOverlapping();
