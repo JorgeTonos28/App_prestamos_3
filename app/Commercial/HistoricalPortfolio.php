@@ -19,9 +19,11 @@ class HistoricalPortfolio
 {
     private const FIELDS = [
         'clients' => ['id','client_code','document_type','national_id','first_name','last_name','phone','email','address','notes','status','created_at','updated_at','deleted_at'],
-        'loans' => ['id','client_id','code','status','start_date','maturity_date','modality','interest_mode','interest_base','monthly_rate','installment_amount','principal_initial','principal_outstanding','interest_accrued','fees_accrued','balance_total','legal_status','legal_entered_at','legal_fee_amount','is_archived','archived_at','consolidated_into_loan_id','created_at','updated_at'],
+        'loans' => ['id','client_id','code','status','start_date','maturity_date','modality','interest_mode','interest_base','monthly_rate','installment_amount','principal_initial','principal_outstanding','interest_accrued','fees_accrued','balance_total','legal_status','legal_entered_at','legal_fee_amount','legal_auto_enabled','legal_days_overdue_threshold','legal_entry_fee_amount',
+            'legal_fee_enabled','legal_fee_financed','enable_late_fees','late_fee_daily_amount','late_fee_grace_period',
+            'last_accrual_date','next_due_date','cancellation_date','is_archived','archived_at','consolidated_into_loan_id','created_at','updated_at'],
         'payments' => ['id','loan_id','client_id','paid_at','amount','applied_interest','applied_principal','applied_fees','method','reference','notes','created_at'],
-        'ledger' => ['id','loan_id','payment_id','type','occurred_at','amount','principal_delta','interest_delta','fees_delta','balance_after'],
+        'ledger' => ['id','loan_id','payment_id','triggered_by_payment_id','type','occurred_at','amount','principal_delta','interest_delta','fees_delta','balance_after','meta','created_at','updated_at'],
     ];
 
     // Called while the tenant and commercial account are locked, before continuity can write.
@@ -73,7 +75,7 @@ class HistoricalPortfolio
     {
         $values = array_intersect_key($model->getAttributes(), array_flip(self::FIELDS[$kind]));
         foreach (['monthly_rate','installment_amount','principal_initial','principal_outstanding','interest_accrued',
-            'fees_accrued','balance_total','legal_fee_amount','amount','applied_interest','applied_principal',
+            'fees_accrued','balance_total','legal_fee_amount','legal_entry_fee_amount','late_fee_daily_amount','amount','applied_interest','applied_principal',
             'applied_fees','principal_delta','interest_delta','fees_delta','balance_after'] as $field) {
             if (array_key_exists($field, $values) && $values[$field] !== null) {
                 $values[$field] = (string) $model->getAttribute($field);

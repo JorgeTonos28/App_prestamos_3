@@ -24,8 +24,12 @@ class SmsDispatchService
     ): SmsNotification {
         $access = app(\App\Commercial\CommercialAccess::class);
         $tenant = (int) $client->tenant_id;
-        if (!$access->legacy() && (DB::transactionLevel() !== 0 || app(\App\Tenancy\TenantContext::class)->id() !== $tenant)) {
+        if (!$access->legacy() && app(\App\Tenancy\TenantContext::class)->id() !== $tenant) {
             throw new \App\Commercial\CommercialWriteDenied('tenant_required');
+        }
+        $this->authorizeSender($tenant, $source, $sentBy);
+        if (!$access->legacy() && DB::transactionLevel() !== 0) {
+            throw new \App\Commercial\CommercialWriteDenied('transaction_required');
         }
         $access->assertMessaging($tenant);
         $profile = $this->provider->messageProfile($message);
@@ -70,6 +74,7 @@ class SmsDispatchService
         }));
 
         try {
+            $this->authorizeSender($tenant, $source, $sentBy);
             $access->assertMessaging($tenant);
         } catch (\App\Commercial\CommercialWriteDenied $denied) {
             $notification->update(['status' => 'cancelled', 'error_message' => 'Cobertura no vigente al enviar.']);
@@ -106,6 +111,17 @@ class SmsDispatchService
         }
 
         return $notification->refresh();
+    }
+
+    private function authorizeSender(int $tenant, string $source, ?User $sender): void
+    {
+        if (app(\App\Commercial\CommercialAccess::class)->legacy()) return;
+        if ($source === 'overdue' && $sender === null) return;
+        $membership = $sender ? \App\Models\TenantMembership::where('tenant_id', $tenant)
+            ->where('user_id', $sender->id)->where('status', 'active')->first() : null;
+        if ($source !== 'manual' || !$membership || !\App\Tenancy\TenantCapabilities::allows($membership->role, 'sms.send')) {
+            throw new \App\Commercial\CommercialWriteDenied('membership_revoked');
+        }
     }
 
     public function dominicanCreditRate(bool $forceRefresh = false): float

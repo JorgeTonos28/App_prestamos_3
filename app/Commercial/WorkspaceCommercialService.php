@@ -349,6 +349,10 @@ class WorkspaceCommercialService
                 ->update(['state' => 'expired']);
         }
         $suspended = $account->accrual_suspended_at;
+        // A conflicting projection cannot move an established cutoff or reopen grace.
+        if ($suspended && ($mode === 'grace' || ($mode === 'suspended' && !$cutoff->equalTo($suspended)))) {
+            throw new CommercialFailure('invalid_core_response');
+        }
         $previousDeadline = $account->grace_until ?? $account->covered_until;
         $gap = $mode === 'active' && $previousDeadline && !$previousDeadline->isFuture()
             && $started && $started->isAfter($previousDeadline);
