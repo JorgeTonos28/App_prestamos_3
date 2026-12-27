@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
@@ -9,7 +9,19 @@ import { Link, usePage } from '@inertiajs/vue3';
 import ButterflyMascot from '@/Components/ButterflyMascot.vue';
 
 const showingNavigationDropdown = ref(false);
-const user = usePage().props.auth.user;
+const page = usePage();
+const user = computed(() => page.props.auth.user);
+const commercialNotice = computed(() => ({
+    expired: 'La cobertura comercial venció. Puedes consultar y exportar el historial.',
+    none: 'La cartera no tiene cobertura comercial confirmada. Puedes consultar el historial.',
+    past_due: 'Hay un pago pendiente y no existe cobertura vigente. El historial sigue disponible.',
+    pending: 'La contratación está pendiente de confirmación. El historial sigue disponible.',
+    checkout_uncertain: 'La contratación está en revisión. El historial sigue disponible.',
+    renewal_pending: 'La renovación está pendiente de confirmación. El historial sigue disponible.',
+    sync_pending: 'La cobertura está pendiente de sincronización. Puedes consultar el historial.',
+    core_unavailable: 'Caona Core no está disponible temporalmente. Puedes consultar el historial.',
+    unknown: 'La cobertura aún no está verificada. Puedes consultar el historial.',
+}[page.props.commercialAccess] ?? null));
 
 const sidebarOpen = ref(false); // Mobile sidebar toggle
 </script>
@@ -154,6 +166,12 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
 
             <!-- Content -->
             <main class="flex-1 overflow-x-hidden overflow-y-auto bg-surface-50/50 p-4 sm:p-6 lg:p-8">
+                <div v-if="commercialNotice" role="status" class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    <p class="font-semibold">{{ commercialNotice }}</p>
+                    <p>Las operaciones financieras y los envíos están temporalmente deshabilitados.</p>
+                    <p v-if="$page.props.commercialCoveredUntil">Último vencimiento registrado · {{ $page.props.commercialCoveredUntil }}</p>
+                    <Link v-if="$page.props.tenantRole === 'owner'" :href="route('commercial.index')" class="mt-2 inline-block underline">Consultar membresía</Link>
+                </div>
                 <div
                     v-if="$page.props.flash?.success || $page.props.flash?.error"
                     class="mb-5 flex items-start gap-3 rounded-xl border p-4 text-sm shadow-sm"

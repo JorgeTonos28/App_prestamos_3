@@ -444,6 +444,8 @@ const formatDate = (dateString) => {
     }
     return dateString;
 };
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 </script>
 
 <template>
@@ -904,7 +906,7 @@ const formatDate = (dateString) => {
                             </div>
 
                             <div class="flex justify-end pt-6">
-                                <Button type="submit" :disabled="form.processing" class="bg-primary-600 hover:bg-primary-700 text-white shadow-lg shadow-primary-200 rounded-xl px-8 h-12 text-base font-medium transition-all hover:scale-105">
+                                <Button type="submit" :disabled="form.processing || !canWrite" class="bg-primary-600 hover:bg-primary-700 text-white shadow-lg shadow-primary-200 rounded-xl px-8 h-12 text-base font-medium transition-all hover:scale-105">
                                     <i class="fa-solid fa-check mr-2"></i>
                                     {{ consolidation_data ? 'Confirmar Unificación' : 'Crear Préstamo' }}
                                 </Button>

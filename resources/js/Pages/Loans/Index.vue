@@ -15,6 +15,8 @@ import {
 import { Badge } from '@/Components/ui/badge';
 import { computed, ref, watch } from 'vue';
 import Pagination from '@/Components/Pagination.vue';
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 
 // If lodash not available, simple debounce
 function customDebounce(func, wait) {
@@ -179,7 +181,7 @@ const statusLabel = (status) => {
         <template #header>
             <div class="flex justify-between items-center gap-6">
                 <h2 class="font-bold text-2xl text-surface-800 leading-tight">Cartera de Préstamos</h2>
-                <Link :href="route('loans.create')">
+                <Link v-if="canWrite" :href="route('loans.create')">
                     <Button class="bg-primary-600 hover:bg-primary-700 text-white rounded-xl shadow-md px-6 transition-all hover:scale-105 ml-4 cursor-pointer">
                         <i class="fa-solid fa-plus mr-2"></i> Nuevo Préstamo
                     </Button>
@@ -222,7 +224,7 @@ const statusLabel = (status) => {
 
             <div v-if="canSelectForArchive" class="bg-warning-50 border border-warning-200 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <p class="text-sm text-warning-800">{{ archiveHintByTab[currentTab] }}</p>
-                <Button type="button" @click="archiveSelected" :disabled="!canArchive" class="bg-warning-600 hover:bg-warning-700 text-white disabled:opacity-50">
+                <Button type="button" @click="archiveSelected" :disabled="!canArchive || !canWrite" class="bg-warning-600 hover:bg-warning-700 text-white disabled:opacity-50">
                     <i class="fa-solid fa-box-archive mr-2"></i>Archivar seleccionados ({{ selectedLoanIds.length }})
                 </Button>
             </div>

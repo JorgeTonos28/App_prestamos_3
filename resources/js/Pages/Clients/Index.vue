@@ -14,6 +14,8 @@ import {
 } from '@/Components/ui/table';
 import { Badge } from '@/Components/ui/badge';
 import { ref, watch } from 'vue';
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 
 // Simple debounce
 function customDebounce(func, wait) {
@@ -71,7 +73,7 @@ const toggleClientStatus = (client) => {
         <template #header>
             <div class="flex justify-between items-center gap-6">
                 <h2 class="font-bold text-2xl text-surface-800 leading-tight">Clientes</h2>
-                <Link :href="route('clients.create')">
+                <Link v-if="canWrite" :href="route('clients.create')">
                     <Button class="bg-primary-600 hover:bg-primary-700 text-white rounded-xl shadow-md px-6 transition-all hover:scale-105 ml-4 cursor-pointer">
                         <i class="fa-solid fa-plus mr-2"></i> Nuevo Cliente
                     </Button>
@@ -144,6 +146,7 @@ const toggleClientStatus = (client) => {
                                         <Button
                                             variant="ghost"
                                             size="sm"
+                                            :disabled="!canWrite"
                                             class="rounded-lg cursor-pointer"
                                             :class="client.status === 'active' ? 'text-danger-600 hover:text-danger-700 hover:bg-danger-50' : 'text-success-600 hover:text-success-700 hover:bg-success-50'"
                                             @click="toggleClientStatus(client)"

@@ -139,6 +139,8 @@ const statusLabel = (item) => {
 
     return statusLabels[item.status] || item.status;
 };
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 </script>
 
 <template>
@@ -188,10 +190,10 @@ const statusLabel = (item) => {
         </section>
 
         <section class="flex flex-wrap gap-3">
-            <Button type="button" class="rounded-xl bg-primary-600 text-white hover:bg-primary-700" @click="showManualModal = true">
+            <Button type="button" :disabled="!canWrite" class="rounded-xl bg-primary-600 text-white hover:bg-primary-700" @click="showManualModal = true">
                 <i class="fa-solid fa-paper-plane mr-2"></i>Enviar mensaje individual
             </Button>
-            <Button type="button" variant="outline" class="rounded-xl" @click="showAutomationModal = true">
+            <Button type="button" :disabled="!canWrite" variant="outline" class="rounded-xl" @click="showAutomationModal = true">
                 <i class="fa-solid fa-clock-rotate-left mr-2"></i>Configurar recordatorios automáticos
             </Button>
         </section>
