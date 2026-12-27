@@ -18,6 +18,10 @@ class AuthenticatedSessionController extends Controller
      */
     public function create(): Response
     {
+        if (config('caona.enabled')) {
+            return Inertia::render('Identity/Login', ['googleEnabled' => (bool) config('caona.google_enabled')]);
+        }
+
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
@@ -41,6 +45,10 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        if (config('caona.enabled') || $request->user()?->isFederated()) {
+            return app(CaonaIdentityController::class)->logout($request);
+        }
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

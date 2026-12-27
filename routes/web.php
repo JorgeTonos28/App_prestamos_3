@@ -17,9 +17,9 @@ Route::get('/', function () {
 Route::get('/webhooks/labsmobile/delivery', [LabsMobileWebhookController::class, 'delivery'])
     ->name('webhooks.labsmobile.delivery');
 
-Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'tenant', 'tenant.resource', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'identity.session', 'tenant', 'tenant.resource', 'verified'])->name('dashboard');
 
-Route::middleware(['auth', 'tenant', 'tenant.resource'])->group(function () {
+Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
@@ -49,13 +49,13 @@ Route::middleware(['auth', 'tenant', 'tenant.resource'])->group(function () {
 
 require __DIR__.'/auth.php';
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'identity.session'])->group(function () {
     Route::get('/carteras', [\App\Http\Controllers\TenantController::class, 'index'])->name('tenants.index');
     Route::post('/carteras', [\App\Http\Controllers\TenantController::class, 'store'])->name('tenants.store');
     Route::post('/carteras/{publicId}/seleccionar', [\App\Http\Controllers\TenantController::class, 'select'])->name('tenants.select');
 });
-Route::middleware(['auth', 'tenant', 'tenant.resource'])->group(function () {
+Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
     Route::get('/cartera/miembros', [\App\Http\Controllers\TenantController::class, 'members'])->name('tenants.members');
     Route::put('/cartera/miembros/{user}', [\App\Http\Controllers\TenantController::class, 'updateMember'])->name('tenants.members.update');
 });
-Route::get('/cartera/archivos/{name}', [\App\Http\Controllers\TenantAssetController::class, 'show'])->middleware(['auth', 'tenant', 'tenant.resource'])->name('tenant.assets.show');
+Route::get('/cartera/archivos/{name}', [\App\Http\Controllers\TenantAssetController::class, 'show'])->middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->name('tenant.assets.show');

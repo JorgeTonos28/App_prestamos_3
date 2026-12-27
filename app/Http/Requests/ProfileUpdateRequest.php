@@ -13,6 +13,11 @@ class ProfileUpdateRequest extends FormRequest
      *
      * @return array<string, \Illuminate\Contracts\Validation\Rule|array|string>
      */
+    public function authorize(): bool
+    {
+        return !config('caona.enabled') && !$this->user()?->isFederated();
+    }
+
     public function rules(): array
     {
         return [

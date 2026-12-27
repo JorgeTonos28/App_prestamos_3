@@ -11,7 +11,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['tenant' => \App\Http\Middleware\ResolveTenant::class, 'tenant.resource' => \App\Http\Middleware\AuthorizeTenantResource::class]);
+        $middleware->alias([
+            'tenant' => \App\Http\Middleware\ResolveTenant::class,
+            'tenant.resource' => \App\Http\Middleware\AuthorizeTenantResource::class,
+            'identity.session' => \App\Http\Middleware\EnsureCaonaSession::class,
+            'identity.response' => \App\Http\Middleware\ProtectIdentityResponse::class,
+        ]);
 $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ResolveTenant::class);
 $middleware->appendToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\AuthorizeTenantResource::class);
         $middleware->web(append: [
@@ -19,5 +24,6 @@ $middleware->appendToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindi
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->dontFlash(['token', 'access_token', 'refresh_token', 'id_token', 'client_secret',
+            'code', 'code_verifier', 'state', 'authorization']);
     })->create();

@@ -6,6 +6,6 @@ class LocalProvisioning
 {
     public static function allowed(): bool
     {
-        return app()->environment(['local', 'testing']) && (bool) config('tenancy.local_provisioning');
+        return !config('caona.enabled') && app()->environment(['local', 'testing']) && (bool) config('tenancy.local_provisioning');
     }
 }

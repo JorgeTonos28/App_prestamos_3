@@ -40,7 +40,11 @@ class TenantController extends Controller
         $id = app(\App\Tenancy\TenantContext::class)->requireId();
         abort_unless(TenantMembership::where('tenant_id', $id)->where('user_id', $request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
         $members = TenantMembership::where('tenant_id', $id)->with('user:id,name,email')->get();
-        return $request->wantsJson() ? response()->json($members) : Inertia::render('Tenants/Members', ['members' => $members, 'canAddMembers' => LocalProvisioning::allowed()]);
+        if ($request->wantsJson()) return response()->json($members);
+        $federated = (bool) config('caona.enabled');
+        $invitations = $federated ? app(\App\Identity\TenantInvitations::class)->listing($id, $request->user()->id) : [];
+        return Inertia::render('Tenants/Members', ['members' => $members, 'canAddMembers' => LocalProvisioning::allowed(),
+            'federated' => $federated, 'invitations' => $invitations]);
     }
     public function updateMember(Request $request, int $user)
     {
@@ -50,6 +54,9 @@ class TenantController extends Controller
             Tenant::whereKey($id)->lockForUpdate()->firstOrFail();
             abort_unless(TenantMembership::where('tenant_id',$id)->where('user_id',$request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
             $member = TenantMembership::where('tenant_id',$id)->where('user_id',$user)->first();
+            if (config('caona.enabled')) {
+                abort_unless($member && ($member->status === 'active' || $data['status'] === 'revoked'), 403);
+            }
             if (!$member) {
                 abort_unless(LocalProvisioning::allowed(), 403);
                 abort_unless(\App\Models\User::whereKey($user)->exists(), 404);
@@ -57,7 +64,11 @@ class TenantController extends Controller
             if ($member?->role === 'owner' && $member->status === 'active' && ($data['role'] !== 'owner' || $data['status'] !== 'active')) {
                 abort_if(TenantMembership::where('tenant_id',$id)->where('role','owner')->where('status','active')->count() <= 1, 422);
             }
-            TenantMembership::updateOrCreate(['tenant_id'=>$id,'user_id'=>$user], $data);
+            $updated = TenantMembership::updateOrCreate(['tenant_id'=>$id,'user_id'=>$user], $data);
+            if (config('caona.enabled') && $updated->wasChanged()) {
+                app(\App\Identity\IdentityAudit::class)->record('membership.updated', $request->user()->id, $id,
+                    details: ['role' => $data['role'], 'status' => $data['status'], 'target_user_id' => $user]);
+            }
         });
         return $request->wantsJson() ? response()->noContent() : redirect()->route('tenants.members');
     }

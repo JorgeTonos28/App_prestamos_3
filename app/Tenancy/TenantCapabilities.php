@@ -41,6 +41,7 @@ class TenantCapabilities
         'settings.edit' => 'settings.view', 'settings.sms' => 'settings.view', 'settings.update' => 'settings.edit',
         'settings.sms.balance' => 'platform.sms.balance', 'sms.send' => 'sms.send',
         'tenants.members' => 'members.view', 'tenants.members.update' => 'members.manage',
+        'invitations.store' => 'members.manage', 'invitations.revoke' => 'members.manage',
         'tenant.assets.show' => 'assets.view',
         'profile.edit' => 'profile.self', 'profile.update' => 'profile.self', 'profile.destroy' => 'profile.self',
     ];
