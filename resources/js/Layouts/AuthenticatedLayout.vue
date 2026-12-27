@@ -47,6 +47,7 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
 
             <div class="p-4 border-t border-primary-800/40 space-y-2">
                 <Link :href="route('tenants.index')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-building w-5"></i> Carteras</Link>
+                <Link v-if="$page.props.commercialEnabled && $page.props.tenantRole === 'owner'" :href="route('commercial.index')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-credit-card w-5"></i> Membresía</Link>
                 <Link v-if="$page.props.tenantRole === 'owner'" :href="route('tenants.members')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-user-group w-5"></i> Miembros</Link>
                 <Link v-if="['owner', 'admin'].includes($page.props.tenantRole)" :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-gear w-5 text-center"></i>

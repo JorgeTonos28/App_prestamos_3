@@ -14,7 +14,9 @@ class TenantController extends Controller
     {
         return Inertia::render('Tenants/Index', ['memberships' => TenantMembership::where('user_id', $request->user()->id)
             ->where('status', 'active')->whereHas('tenant', fn ($q) => $q->where('status', 'active'))->with('tenant')->get(),
-            'canCreateTenant' => LocalProvisioning::allowed()]);
+            'canCreateTenant' => LocalProvisioning::allowed(),
+            'canAdministerCommercial' => config('commercial.enabled') === true && $request->user()->isFederated()
+                && \App\Models\PlatformOperator::where('user_id', $request->user()->id)->where('active', true)->exists()]);
     }
     public function store(Request $request)
     {
