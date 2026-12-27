@@ -13,7 +13,7 @@ class CommercialCoreClient
     public function __construct(private CaonaIdentityClient $identity) {}
 
     public function call(TenantCommercialAccount $account, string $tenant, User $owner,
-        #[\SensitiveParameter] string $token, string $action, ?string $offer = null, ?string $key = null): array
+        #[\SensitiveParameter] string $token, string $action, ?string $offer = null, ?string $key = null, ?array $transfer = null): array
     {
         $secret = config('commercial.proof_key');
         if (config('commercial.enabled') !== true || config('commercial.environment') !== 'sandbox'
@@ -29,7 +29,7 @@ class CommercialCoreClient
             'app' => config('commercial.app'), 'tenant' => $tenant, 'owner' => $owner->caona_user_id,
             'environment' => 'sandbox', 'action' => $action, 'offer' => $offer, 'key' => $key,
             'revision' => $account->owner_revision, 'exp' => now()->addSeconds(45)->timestamp,
-        ];
+        ] + ($transfer ?? []);
         $encoded = CaonaIdentityClient::base64url(json_encode($proof, JSON_THROW_ON_ERROR));
         $headers = ['X-Caona-Workspace-Proof' => $encoded.'.'.hash_hmac('sha256', $encoded, $secret)];
         if ($key !== null) $headers['Idempotency-Key'] = $key;
@@ -37,12 +37,14 @@ class CommercialCoreClient
             $response = Http::acceptJson()->asJson()->withToken($token)->withHeaders($headers)
                 ->withoutRedirecting()->connectTimeout(2)->timeout(8)
                 ->post($origin.'/api/v1/workspaces/'.config('commercial.app').'/'.$tenant.'/sandbox/'.$action,
-                    $offer === null ? (object) [] : ['offer_id' => $offer]);
+                    $transfer ?? ($offer === null ? (object) [] : ['offer_id' => $offer]));
         } catch (ConnectionException) {
             throw new CommercialFailure();
         }
         if (!$response->successful()) {
-            $reason = match ($response->status()) {
+            $code = $response->json('error.code');
+            $reason = in_array($code, ['coverage_too_close', 'tax_configuration_required', 'portal_configuration_required',
+                'workspace_transfer_pending', 'subscription_exists', 'offer_unavailable'], true) ? $code : match ($response->status()) {
                 401, 403 => 'core_forbidden',
                 409 => 'core_conflict',
                 422 => 'offer_unavailable',
