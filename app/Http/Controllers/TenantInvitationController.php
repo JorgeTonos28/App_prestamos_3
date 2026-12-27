@@ -43,7 +43,9 @@ class TenantInvitationController extends Controller
     public function stage(Request $request)
     {
         abort_unless(config('caona.enabled'), 404);
-        $token = $request->input('token');
+        // Invitation secrets may only arrive in the POST body, never in a URL.
+        abort_if($request->query->has('token'), 404);
+        $token = $request->isJson() ? $request->json('token') : $request->request->get('token');
         abort_unless(is_string($token) && preg_match('/^[a-f0-9]{64}$/D', $token), 404);
         $request->session()->put('caona.invitation', ['token' => encrypt($token), 'expires_at' => now()->addMinutes(15)->timestamp]);
         return redirect()->route(Auth::check() ? 'invitations.review' : 'login');

@@ -4,7 +4,7 @@ use App\Http\Controllers\Auth\CaonaIdentityController;
 use App\Http\Controllers\TenantInvitationController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('auth/caona')->name('identity.')->group(function () {
+Route::prefix('auth/caona')->name('identity.')->middleware('identity.response')->group(function () {
     Route::get('start/{intent}', [CaonaIdentityController::class, 'start'])
         ->whereIn('intent', ['login', 'register', 'recover', 'google', 'switch'])
         ->middleware('throttle:30,1')->block(30, 10)->name('start');
@@ -17,9 +17,9 @@ Route::prefix('auth/caona')->name('identity.')->group(function () {
         ->middleware('throttle:10,1')->block(30, 10)->name('create');
     Route::get('signed-out', [CaonaIdentityController::class, 'signedOut'])->name('signed-out');
 });
-Route::get('invitaciones/aceptar', [TenantInvitationController::class, 'landing'])->name('invitations.landing');
+Route::get('invitaciones/aceptar', [TenantInvitationController::class, 'landing'])->middleware('identity.response')->name('invitations.landing');
 Route::post('invitaciones/continuar', [TenantInvitationController::class, 'stage'])
-    ->middleware('throttle:30,1')->block(30, 10)->name('invitations.stage');
+    ->middleware(['identity.response', 'throttle:30,1'])->block(30, 10)->name('invitations.stage');
 Route::middleware(['auth', 'identity.session'])->group(function () {
     Route::get('invitaciones/revisar', [TenantInvitationController::class, 'review'])->name('invitations.review');
     Route::post('invitaciones/responder', [TenantInvitationController::class, 'respond'])

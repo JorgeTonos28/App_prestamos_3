@@ -222,6 +222,6 @@ class CaonaIdentityTest extends TestCase
         $this->revokeStatus = 503;
         $this->post(route('logout'))->assertRedirect(route('identity.signed-out'));
         $this->assertGuest();
-        $this->assertSame('local_only', \App\Models\IdentityAuditEvent::where('event', 'identity.signed_out')->sole()->details['method']);
+        $this->assertSame('revocation_unknown', \App\Models\IdentityAuditEvent::where('event', 'identity.signed_out')->sole()->details['method']);
     }
 }

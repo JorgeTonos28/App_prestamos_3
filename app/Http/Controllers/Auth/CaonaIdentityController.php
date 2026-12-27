@@ -8,6 +8,8 @@ use App\Identity\CoreProfile;
 use App\Identity\IdentityAudit;
 use App\Identity\IdentityFailure;
 use App\Identity\LocalIdentityLinker;
+use App\Identity\LocalSessionRevocations;
+use App\Identity\RevocationResult;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +22,7 @@ class CaonaIdentityController extends Controller
         private CaonaIdentityClient $core,
         private LocalIdentityLinker $linker,
         private IdentityAudit $audit,
+        private LocalSessionRevocations $revocations,
     ) {}
 
     public function start(Request $request, string $intent = 'login'): Response
@@ -70,9 +73,9 @@ class CaonaIdentityController extends Controller
         }
         $request->session()->regenerate(true);
         $user = $this->linker->find($profile);
-        if ($user) return $this->login($request, $user, $credentials);
+        if ($user) return $this->login($request, $user, $credentials, $profile);
         $request->session()->put(CaonaIdentityClient::PENDING, [
-            'credentials' => $this->core->seal($credentials),
+            'credentials' => $this->core->seal($credentials, $profile),
             'subject' => $profile->id,
             'expires_at' => now()->timestamp + (int) config('caona.flow_ttl', 300),
         ]);
@@ -100,7 +103,7 @@ class CaonaIdentityController extends Controller
             $this->audit->record('identity.link_rejected', details: ['method' => 'dual_proof']);
             return back()->withErrors(['email' => 'No se pudo vincular la cuenta local. Comprueba los datos.']);
         }
-        return $this->finishPending($request, $user);
+        return $this->finishPending($request, $user, $profile);
     }
 
     public function create(Request $request): Response
@@ -110,24 +113,29 @@ class CaonaIdentityController extends Controller
         $request->validate(['confirm' => ['accepted']]);
         $user = $this->linker->create($profile);
         if (!$user) return back()->withErrors(['confirm' => 'Ya existe una cuenta local. Utiliza la opción de vinculación.']);
-        return $this->finishPending($request, $user);
+        return $this->finishPending($request, $user, $profile);
     }
 
     public function logout(Request $request): Response
     {
         $userId = $request->user()?->id;
         $credentials = $this->core->open($request->session()->get(CaonaIdentityClient::SESSION));
-        $revocationAcknowledged = false;
-        if ($credentials) {
-            try { $revocationAcknowledged = $this->core->revoke($credentials['token']); } catch (IdentityFailure) {}
+        $revocation = null;
+        try {
+            if ($credentials) {
+                // Persist the local denial first, even when Core is unavailable.
+                $this->revocations->revoke($credentials['token'], $credentials['expires_at']);
+                try { $revocation = $this->core->revoke($credentials['token']); } catch (IdentityFailure) { $revocation = RevocationResult::Failed; }
+            }
+        } finally {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
         }
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
         if ($userId) {
             try {
                 $this->audit->record('identity.signed_out', $userId, details: [
-                    'method' => $revocationAcknowledged ? 'revocation_acknowledged' : 'local_only',
+                    'method' => $revocation?->value ?? 'local_only',
                 ]);
             } catch (\Throwable) {
                 \Illuminate\Support\Facades\Log::warning('identity.logout.audit_failed');
@@ -154,27 +162,29 @@ class CaonaIdentityController extends Controller
         }
         try {
             $profile = $this->core->profile($credentials['token']);
-            if (!is_string($pending['subject'] ?? null) || !hash_equals($pending['subject'], $profile->id)) return null;
+            if (!is_string($pending['subject'] ?? null) || !hash_equals($pending['subject'], $profile->id)
+                || !hash_equals($credentials['subject'], $profile->id)
+                || !hash_equals($credentials['account_id'], $profile->accountId)) return null;
             return $profile;
         } catch (IdentityFailure) {
             return null;
         }
     }
 
-    private function finishPending(Request $request, User $user): Response
+    private function finishPending(Request $request, User $user, CoreProfile $profile): Response
     {
         $credentials = $this->core->open($request->session()->get(CaonaIdentityClient::PENDING)['credentials'] ?? null);
         if (!$credentials) return $this->failed();
         $request->session()->forget(CaonaIdentityClient::PENDING);
-        return $this->login($request, $user, $credentials);
+        return $this->login($request, $user, $credentials, $profile);
     }
 
-    private function login(Request $request, User $user, array $credentials): Response
+    private function login(Request $request, User $user, array $credentials, CoreProfile $profile): Response
     {
         Auth::login($user);
         $request->session()->regenerate(true);
         $request->session()->forget(['tenant_id', CaonaIdentityClient::PENDING, CaonaIdentityClient::FLOW]);
-        $request->session()->put(CaonaIdentityClient::SESSION, $this->core->seal($credentials));
+        $request->session()->put(CaonaIdentityClient::SESSION, $this->core->seal($credentials, $profile));
         $this->audit->record('identity.signed_in', $user->id);
         return redirect()->route($request->session()->has('caona.invitation') ? 'invitations.review' : 'tenants.index');
     }

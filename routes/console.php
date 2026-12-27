@@ -20,3 +20,4 @@ Schedule::command('tenants:run loans:send-admin-status-summary')->dailyAt('08:15
 Schedule::command('tenants:run loans:daily-accrual')->dailyAt('01:00')->withoutOverlapping();
 
 Schedule::command('invitations:expire')->hourly()->withoutOverlapping();
+Schedule::command('identity:prune-session-revocations')->hourly()->withoutOverlapping();

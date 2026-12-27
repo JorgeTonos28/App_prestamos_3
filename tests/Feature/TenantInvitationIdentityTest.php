@@ -70,8 +70,10 @@ class TenantInvitationIdentityTest extends TestCase
 
     private function asIdentity(User $user): void
     {
-        $sealed = app(CaonaIdentityClient::class)->seal(['token' => 'synthetic-'.$user->caona_user_id,
-            'expires_at' => now()->addMinutes(30)->timestamp]);
+        $token = 'synthetic-'.$user->caona_user_id;
+        $profile = \App\Identity\CoreProfile::fromResponse(['data' => $this->profiles[$token]]);
+        $sealed = app(CaonaIdentityClient::class)->seal(['token' => $token,
+            'expires_at' => now()->addMinutes(30)->timestamp], $profile);
         $this->actingAs($user)->withSession([CaonaIdentityClient::SESSION => $sealed]);
     }
 
@@ -226,5 +228,59 @@ class TenantInvitationIdentityTest extends TestCase
         $this->get(route('invitations.review'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('invitation.tenant', 'A'));
         $this->post(route('invitations.respond'), ['action' => 'accept'])->assertRedirect(route('dashboard'));
         $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_a_verified_email_change_between_review_and_acceptance_denies_the_invitation(): void
+    {
+        $token = $this->invitation();
+        $this->asIdentity($this->recipient);
+        $this->stage($token);
+        $this->get(route('invitations.review'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('invitation.tenant', 'A'));
+        $key = 'synthetic-'.$this->recipient->caona_user_id;
+        $this->profiles[$key]['email']['address'] = 'changed@example.test';
+        $this->post(route('invitations.respond'), ['action' => 'accept'])->assertRedirect(route('invitations.review'));
+        $this->assertDatabaseMissing('tenant_memberships', ['user_id' => $this->recipient->id]);
+        $this->assertDatabaseHas('tenant_invitations', ['status' => 'pending']);
+        $this->assertDatabaseMissing('identity_audit_events', ['event' => 'invitation.accepted']);
+    }
+
+    public function test_two_sessions_cannot_consume_the_same_invitation_twice(): void
+    {
+        $token = $this->invitation();
+        $profile = \App\Identity\CoreProfile::fromResponse(['data' => $this->profiles['synthetic-'.$this->recipient->caona_user_id]]);
+        $invitations = app(TenantInvitations::class);
+        $this->assertNotNull($invitations->review($token, $profile));
+        $this->assertNotNull($invitations->review($token, $profile));
+        $this->assertSame($this->tenant->id, $invitations->respond($token, $profile, $this->recipient->id, true));
+        $this->assertNull($invitations->respond($token, $profile, $this->recipient->id, true));
+        $this->assertDatabaseCount('tenant_memberships', 2);
+        $this->assertSame(1, \App\Models\IdentityAuditEvent::where('event', 'invitation.accepted')->count());
+    }
+
+    public function test_invitation_secrets_are_not_put_in_redirects_or_audit_details(): void
+    {
+        $token = $this->invitation();
+        $this->asIdentity($this->recipient);
+        $response = $this->post(route('invitations.stage'), ['token' => $token])->assertRedirect();
+        $this->assertStringNotContainsString($token, $response->headers->get('Location'));
+        $response->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->post(route('invitations.respond'), ['action' => 'accept'])->assertRedirect();
+        $events = \App\Models\IdentityAuditEvent::all()->toJson();
+        $this->assertStringNotContainsString($token, $events);
+        $this->assertStringNotContainsString('synthetic-'.$this->recipient->caona_user_id, $events);
+
+        app(\App\Identity\IdentityAudit::class)->record('test.sanitized', details: [
+            'role' => $token, 'method' => $token, 'status' => $token, 'token' => $token,
+        ]);
+        $this->assertNull(\App\Models\IdentityAuditEvent::where('event', 'test.sanitized')->sole()->details);
+    }
+
+    public function test_invitation_tokens_in_query_strings_are_rejected(): void
+    {
+        $token = $this->invitation();
+        $this->post(route('invitations.stage', ['token' => $token]))->assertNotFound();
+        $this->assertFalse(session()->has('caona.invitation'));
+        $this->postJson(route('invitations.stage'), ['token' => $token])->assertRedirect();
+        $this->assertTrue(session()->has('caona.invitation'));
     }
 }

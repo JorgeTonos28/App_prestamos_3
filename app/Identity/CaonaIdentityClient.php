@@ -73,11 +73,13 @@ class CaonaIdentityClient
         } catch (ConnectionException) {
             throw new IdentityFailure(true);
         }
-        if (!$response->successful()) throw new IdentityFailure($response->serverError() || $response->status() === 429);
+        // Only an explicit authentication/authorization denial is conclusive.
+        // Redirects, missing routes and other unexpected responses may be transient.
+        if (!$response->successful()) throw new IdentityFailure(!in_array($response->status(), [401, 403], true));
         return CoreProfile::fromResponse($response->json());
     }
 
-    public function revoke(#[\SensitiveParameter] string $token): bool
+    public function revoke(#[\SensitiveParameter] string $token): RevocationResult
     {
         $config = $this->configuration();
         try {
@@ -87,9 +89,14 @@ class CaonaIdentityClient
                     'client_secret' => $config['client_secret'],
                     'token' => $token,
                 ]);
-            return $response->successful();
+            // Core returns an empty 200 even for an unknown token. This acknowledges
+            // the request and does not prove that a particular token was revoked.
+            if ($response->status() === 200 && $response->body() === '') return RevocationResult::Acknowledged;
+            if ($response->clientError() && $response->status() !== 429) return RevocationResult::Failed;
+            return RevocationResult::Unknown;
         } catch (ConnectionException) {
-            return false;
+            // The server may have processed the request before the connection failed.
+            return RevocationResult::Unknown;
         }
     }
 
@@ -121,9 +128,11 @@ class CaonaIdentityClient
     }
 
     /** @param array{token: string, expires_at: int} $credentials */
-    public function seal(array $credentials): string
+    public function seal(array $credentials, CoreProfile $profile): string
     {
-        return Crypt::encryptString(json_encode($credentials, JSON_THROW_ON_ERROR));
+        return Crypt::encryptString(json_encode(array_merge($credentials, [
+            'subject' => $profile->id, 'account_id' => $profile->accountId,
+        ]), JSON_THROW_ON_ERROR));
     }
 
     public function open(mixed $sealed): ?array
@@ -136,8 +145,11 @@ class CaonaIdentityClient
         }
         if (!is_array($data) || !is_string($data['token'] ?? null) || $data['token'] === ''
             || strlen($data['token']) > 16384 || !is_int($data['expires_at'] ?? null)
-            || $data['expires_at'] <= now()->timestamp) return null;
+            || $data['expires_at'] <= now()->timestamp
+            || !CoreProfile::validId($data['subject'] ?? null)
+            || !CoreProfile::validId($data['account_id'] ?? null)) return null;
 
-        return ['token' => $data['token'], 'expires_at' => $data['expires_at']];
+        return ['token' => $data['token'], 'expires_at' => $data['expires_at'],
+            'subject' => $data['subject'], 'account_id' => $data['account_id']];
     }
 }
