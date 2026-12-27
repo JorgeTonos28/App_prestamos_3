@@ -1,4 +1,6 @@
 import os
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import sqlite3
@@ -41,6 +43,26 @@ class RehearsalSafetyTest(unittest.TestCase):
     def test_reconciliation_rejects_differences(self):
         with self.assertRaisesRegex(RuntimeError, "loans"):
             compare({"tables": {"loans": {"count": 1}}}, {"tables": {"loans": {"count": 2}}}, "trial")
+
+    def test_reconciliation_detects_lost_duplicated_and_changed_rows(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("CREATE TABLE loans (id INTEGER PRIMARY KEY, balance TEXT NOT NULL)")
+            db.executemany("INSERT INTO loans VALUES (?, ?)", [(1, "12.34"), (2, "56.78")])
+
+            def snapshot():
+                rows = db.execute("SELECT id, balance FROM loans ORDER BY id").fetchall()
+                encoded = json.dumps(rows, separators=(",", ":")).encode()
+                return {"tables": {"loans": {"count": len(rows), "sha256": hashlib.sha256(encoded).hexdigest()}}}
+
+            original = snapshot()
+            for statement in ("DELETE FROM loans WHERE id = 1", "INSERT INTO loans VALUES (3, '12.34')",
+                              "UPDATE loans SET balance = '12.35' WHERE id = 1"):
+                db.execute("SAVEPOINT mutation")
+                db.execute(statement)
+                with self.assertRaisesRegex(RuntimeError, "loans"):
+                    compare(original, snapshot(), "mutated copy")
+                db.execute("ROLLBACK TO mutation")
+                db.execute("RELEASE mutation")
 
     @unittest.skipUnless(shutil.which("php"), "PHP is unavailable")
     def test_php_entry_point_rejects_missing_lab_authorization(self):

@@ -79,7 +79,7 @@ Si quedan menos de 48 horas de cobertura manual, aplicar el procedimiento de Fas
 | Finanzas | Capital inicial DOP 4,920.00, saldo DOP 3,266.00 y pagos DOP 1,970.00. Los pagos distribuyen DOP 1,659.00 a capital, DOP 246.00 a intereses y DOP 65.00 a cargos. Se compararon también fechas, estados y referencias por hash. |
 | Recuperación | La interrupción DDL dejó la tabla creada en ambos motores y la migración pudo reanudarse. El backfill rechazó una relación inválida y revirtió una escritura interrumpida. |
 | Seguridad | Se verificaron claves compuestas, códigos repetidos entre carteras, aislamiento sin contexto, vinculación con prueba dual y denegación comercial ante ausencia, caída y bloqueo de Core simulado. |
-| Regresión | SQLite en memoria aprobó 215 pruebas con 1,608 aserciones y 8 omitidas por requerir MariaDB. MariaDB aislada aprobó 215 pruebas con 1,692 aserciones, sin omisiones. Ambas informaron 7 deprecaciones de PHPUnit. Las 4 pruebas del ejecutor también aprobaron. |
+| Regresión | SQLite en memoria aprobó 215 pruebas con 1,608 aserciones y 8 omitidas por requerir MariaDB. MariaDB aislada aprobó 215 pruebas con 1,692 aserciones, sin omisiones. Ambas informaron 7 deprecaciones de PHPUnit. Las 5 pruebas del ejecutor también aprobaron, incluidas pérdida, duplicación y cambio de importes. |
 
 Los resultados se encuentran en `reports/phase-5-regression-*.json` y `reports/phase-5-*.json`. Las pruebas comerciales usan respuestas sintéticas verificadas por el cliente de Presto. No se contactó Core ni Stripe reales. La aceptación de este ensayo no autoriza el corte productivo.
 
