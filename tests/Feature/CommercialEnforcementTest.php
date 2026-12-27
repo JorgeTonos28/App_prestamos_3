@@ -156,6 +156,26 @@ class CommercialEnforcementTest extends TestCase
         $this->assertDatabaseHas('tenant_history_snapshots', ['tenant_id' => $tenant->id, 'status' => 'unavailable']);
     }
 
+    public function test_historical_contract_matches_the_original_template_at_cutoff(): void
+    {
+        foreach ([false, true] as $custom) {
+            [$tenant, $owner, $account, $loan] = $this->portfolio($custom ? 'CUSTOM' : 'DEFAULT');
+            if ($custom) {
+                app(TenantContext::class)->run($tenant->id, fn () => app(CommercialAccess::class)->run($tenant->id,
+                    fn () => \App\Models\Setting::create(['key' => 'legal_contract_template',
+                        'value' => 'Contrato {loan_code} {client_address} {legal_fee_amount} {today_date}'])));
+            }
+            $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id]);
+            $headers = ['X-Presto-Tenant' => $tenant->public_id];
+            $original = $this->get(route('loans.legal-contract', $loan->id), $headers)->assertOk()->getContent();
+            $this->assertStringContainsString($custom ? 'Contrato CUSTOM' : 'Gastos legales', $original);
+            Carbon::setTestNow(now()->addSeconds(2));
+            $this->project($tenant, $owner, $account, 'suspended');
+            $frozen = $this->get(route('history.contract', $loan->id), $headers)->assertOk()->getContent();
+            $this->assertSame($original, $frozen);
+        }
+    }
+
     public function test_archive_boundary_blocks_internal_work_and_renewal_requires_recovery(): void
     {
         [$tenant, $owner, $account, $loan] = $this->portfolio();
