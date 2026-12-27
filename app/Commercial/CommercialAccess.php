@@ -56,6 +56,18 @@ class CommercialAccess
         }
     }
 
+    public function assertQueuedMessaging(int $tenantId, ?int $queuedAt): void
+    {
+        $this->assertMessaging($tenantId);
+        if ($this->legacy()) return;
+        $required = TenantCommercialAccount::where('tenant_id', $tenantId)
+            ->where('environment', 'sandbox')->first()?->reconciliation_required_at;
+        // Old jobs and jobs queued before the latest recovery must never be replayed.
+        if ($queuedAt === null || ($required && $queuedAt <= $required->timestamp)) {
+            throw new CommercialWriteDenied('stale_message');
+        }
+    }
+
     private function assertPurpose(int $tenantId, string $purpose): void
     {
         $state = $this->decision($tenantId);

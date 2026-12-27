@@ -27,7 +27,7 @@ class PortfolioHistoryController extends Controller
         $tenant = app(TenantContext::class)->requireId();
         $mode = $this->access->decision($tenant);
         $request->attributes->set('commercial_state', $mode);
-        abort_unless(in_array($mode, ['suspended','archived','reactivating'], true), 423);
+        abort_unless(in_array($mode, ['suspended','archived','reactivating','core_unavailable','sync_pending'], true), 423);
         $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
         $cutoff = $account->accrual_suspended_at;
         abort_unless($cutoff, 423);

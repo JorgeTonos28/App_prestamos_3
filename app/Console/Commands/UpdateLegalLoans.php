@@ -40,8 +40,7 @@ class UpdateLegalLoans extends Command
 
         foreach ($eligibleLoans as $loan) {
             try {
-                if (app(\App\Commercial\CommercialAccess::class)->runInternal(
-                    app(\App\Tenancy\TenantContext::class)->requireId(), 'continuity',
+                if ($this->runFinancialContinuity(
                     fn () => $legalStatusService->moveToLegalIfNeeded($loan, now()))) {
                     $updated++;
                     $this->info("Loan {$loan->code} moved to legal.");

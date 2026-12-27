@@ -33,4 +33,11 @@ trait RequiresTenant
         if (!$id) return false;
         return in_array($access->decision($id), ['active','grace','suspended'], true);
     }
+
+    protected function runFinancialContinuity(\Closure $operation): mixed
+    {
+        $access = app(\App\Commercial\CommercialAccess::class);
+        if ($access->legacy()) return $operation();
+        return $access->runInternal(app(TenantContext::class)->requireId(), 'continuity', $operation);
+    }
 }

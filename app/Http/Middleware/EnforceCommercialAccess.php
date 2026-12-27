@@ -37,10 +37,15 @@ class EnforceCommercialAccess
         $request->attributes->set('commercial_covered_until', TenantCommercialAccount::where('tenant_id', $tenant)
             ->where('environment', 'sandbox')->value('covered_until'));
         if ($state === 'blocked') throw new CommercialWriteDenied('blocked');
-        if ($route === 'tenant.assets.show') return $next($request);
+        if ($route === 'tenant.assets.show') {
+            if (in_array($state, ['active','grace'], true)) return $next($request);
+            throw new CommercialWriteDenied($state);
+        }
         if (in_array($route, self::HISTORY, true)) {
             if (in_array($state, ['active','grace'], true)) return $next($request);
-            if (in_array($state, ['suspended','archived','reactivating'], true)) {
+            if (in_array($state, ['suspended','archived','reactivating'], true) ||
+                (in_array($state, ['core_unavailable','sync_pending'], true) && TenantCommercialAccount::where('tenant_id', $tenant)
+                    ->where('environment', 'sandbox')->whereNotNull('accrual_suspended_at')->exists())) {
                 $kind = str_starts_with($route, 'clients.') ? 'clients' : 'loans';
                 $resource = $request->route($kind === 'clients' ? 'client' : 'loan');
                 if ($route === 'loans.legal-contract') return redirect()->route('history.contract', ['id' => $resource->id]);

@@ -32,6 +32,11 @@ class HistoricalPortfolio
         if ($existing) return $existing->status === 'ready';
         $provable = $account->history_guard_started_at && !$account->history_guard_started_at->isAfter($cutoff)
             && (!$account->last_domain_write_at || $account->last_domain_write_at->isBefore($cutoff));
+        if ($provable) {
+            $provable = app(TenantContext::class)->run($account->tenant_id, fn () =>
+                !Payment::where('paid_at', '>', $cutoff)->exists()
+                && !LoanLedgerEntry::where('occurred_at', '>', $cutoff)->exists());
+        }
         $id = DB::table('tenant_history_snapshots')->insertGetId(['tenant_id' => $account->tenant_id,
             'cutoff_at' => $cutoff->toDateTimeString(), 'status' => $provable ? 'ready' : 'unavailable', 'created_at' => now()]);
         if (!$provable) return false;
@@ -66,7 +71,15 @@ class HistoricalPortfolio
 
     private function fields(string $kind, Model $model): array
     {
-        return array_intersect_key($model->getAttributes(), array_flip(self::FIELDS[$kind]));
+        $values = array_intersect_key($model->getAttributes(), array_flip(self::FIELDS[$kind]));
+        foreach (['monthly_rate','installment_amount','principal_initial','principal_outstanding','interest_accrued',
+            'fees_accrued','balance_total','legal_fee_amount','amount','applied_interest','applied_principal',
+            'applied_fees','principal_delta','interest_delta','fees_delta','balance_after'] as $field) {
+            if (array_key_exists($field, $values) && $values[$field] !== null) {
+                $values[$field] = (string) $model->getAttribute($field);
+            }
+        }
+        return $values;
     }
 
     private function copy(int $snapshot, string $kind, iterable $models): void

@@ -29,10 +29,10 @@ class CommercialPolicy
         if (!$this->fresh($account)) return $account->state === 'core_unavailable' ? 'core_unavailable' : 'sync_pending';
         if ($account->policy_state === 'active') {
             if (!$account->covered_until?->isFuture()) return 'sync_pending';
-            return $account->accrual_resume_requested_at ? 'reactivating' : 'active';
+            return ($account->accrual_resume_requested_at || $account->accrual_suspended_at) ? 'reactivating' : 'active';
         }
         if ($account->policy_state === 'grace') {
-            if (!$account->grace_until?->isFuture() || !$account->coverage_ended_at
+            if ($account->accrual_suspended_at || !$account->grace_until?->isFuture() || !$account->coverage_ended_at
                 || $account->coverage_ended_at->isFuture()) return 'sync_pending';
             return 'grace';
         }

@@ -33,8 +33,7 @@ class RunDailyLoanAccruals extends Command
             ->chunkById(200, function ($loans) use ($asOf, $legalStatusService, $paymentService, &$processed) {
                 foreach ($loans as $loan) {
                     try {
-                        app(\App\Commercial\CommercialAccess::class)->runInternal(
-                            app(\App\Tenancy\TenantContext::class)->requireId(), 'continuity',
+                        $this->runFinancialContinuity(
                             function () use ($paymentService, $legalStatusService, $loan, $asOf) {
                                 $paymentService->postAccrualsThroughDueDates($loan->fresh(), $asOf);
                                 $legalStatusService->moveToLegalIfNeeded($loan->fresh(), $asOf);

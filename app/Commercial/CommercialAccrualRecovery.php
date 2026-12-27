@@ -68,12 +68,28 @@ class CommercialAccrualRecovery
     private function verifyLedger(Loan $loan): void
     {
         $entries = $loan->ledgerEntries()->get();
-        $balance = $entries->contains('type', 'disbursement') ? 0 : $this->cents($loan->principal_initial);
+        $opening = $entries->contains('type', 'disbursement') ? 0 : $this->cents($loan->principal_initial);
+        // Existing legal entries can be backdated. The engine records either posting-order
+        // balances or effective-date balances after an explicit payment replay.
+        $effective = $posting = $opening;
+        $effectiveBalances = [];
         foreach ($entries as $entry) {
-            $balance += $this->cents($entry->principal_delta) + $this->cents($entry->interest_delta) + $this->cents($entry->fees_delta);
-            if ($balance !== $this->cents($entry->balance_after)) throw new CommercialWriteDenied('ledger_mismatch');
+            $effective += $this->delta($entry);
+            $effectiveBalances[$entry->id] = $effective;
         }
-        if ($balance !== $this->cents($loan->balance_total)) throw new CommercialWriteDenied('ledger_mismatch');
+        foreach ($entries->sortBy('id') as $entry) {
+            $posting += $this->delta($entry);
+            $stored = $this->cents($entry->balance_after);
+            if ($stored !== $posting && $stored !== $effectiveBalances[$entry->id]) {
+                throw new CommercialWriteDenied('ledger_mismatch');
+            }
+        }
+        if ($effective !== $this->cents($loan->balance_total)) throw new CommercialWriteDenied('ledger_mismatch');
+    }
+
+    private function delta($entry): int
+    {
+        return $this->cents($entry->principal_delta) + $this->cents($entry->interest_delta) + $this->cents($entry->fees_delta);
     }
 
     private function cents($value): int

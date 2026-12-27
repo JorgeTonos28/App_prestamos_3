@@ -54,7 +54,7 @@ class WorkspaceCommercialService
                 // A transport failure cannot erase a previously observed security block.
                 $state = $current->state === 'blocked' ? 'blocked'
                     : ($failure instanceof CommercialFailure && $failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending');
-                $current->update(['state' => $state, 'valid_until' => null]);
+                $current->update(['state' => $state, 'valid_until' => null, 'last_error' => $failure instanceof CommercialFailure ? $failure->reason : 'invalid_core_response']);
             }, 3);
         }
     }
@@ -322,7 +322,7 @@ class WorkspaceCommercialService
             if (!is_string($value) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)$/D', $value)) {
                 throw new CommercialFailure('invalid_core_response');
             }
-            try { return CarbonImmutable::parse($value)->utc(); }
+            try { return CarbonImmutable::parse($value)->setTimezone(config('app.timezone')); }
             catch (\Throwable) { throw new CommercialFailure('invalid_core_response'); }
         };
         $verified = $date($data['verified_at'] ?? null);
@@ -365,8 +365,10 @@ class WorkspaceCommercialService
         if (in_array($mode, ['active','grace'], true)) $guard ??= now();
         $account->update(['core_account_id' => $data['account_id'], 'core_organization_id' => $data['organization_id'],
             'core_owner_revision' => $account->owner_revision, 'state' => $data['state'], 'policy_state' => $mode,
-            'covered_until' => $covered, 'coverage_ended_at' => $ended, 'grace_until' => $grace,
-            'suspension_at' => $cutoff ?? ($mode === 'active' ? $account->suspension_at : null),
+            'covered_until' => $covered ?? (in_array($mode, ['pending','unknown','grace','suspended'], true) ? $account->covered_until : null),
+            'coverage_ended_at' => $ended ?? (in_array($mode, ['pending','unknown'], true) ? $account->coverage_ended_at : null),
+            'grace_until' => $grace ?? (in_array($mode, ['pending','unknown'], true) ? $account->grace_until : null),
+            'suspension_at' => $cutoff ?? $account->suspension_at,
             'verified_at' => $verified, 'valid_until' => $until, 'last_error' => null,
             'history_guard_started_at' => $guard, 'accrual_suspended_at' => $suspended,
             'accrual_resume_requested_at' => $resume ? now() : $account->accrual_resume_requested_at,
