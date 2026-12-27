@@ -59,3 +59,13 @@ Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->gr
     Route::put('/cartera/miembros/{user}', [\App\Http\Controllers\TenantController::class, 'updateMember'])->name('tenants.members.update');
 });
 Route::get('/cartera/archivos/{name}', [\App\Http\Controllers\TenantAssetController::class, 'show'])->middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->name('tenant.assets.show');
+
+Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
+    Route::get('/cartera/membresia', [\App\Http\Controllers\CommercialController::class, 'index'])->name('commercial.index');
+    Route::post('/cartera/membresia/vincular', [\App\Http\Controllers\CommercialController::class, 'bind'])->name('commercial.bind');
+    Route::post('/cartera/membresia/contratar', [\App\Http\Controllers\CommercialController::class, 'checkout'])->name('commercial.checkout');
+    Route::post('/cartera/membresia/portal', [\App\Http\Controllers\CommercialController::class, 'portal'])->name('commercial.portal');
+    Route::post('/cartera/membresia/transferir', [\App\Http\Controllers\CommercialController::class, 'transfer'])->name('commercial.transfer');
+});
+Route::get('/administracion/comercial', [\App\Http\Controllers\PlatformCommercialController::class, 'index'])
+    ->middleware(['auth', 'identity.session'])->name('platform.commercial');
