@@ -345,4 +345,65 @@ class CommercialEnforcementTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_integral_recovery_requires_independent_approval_and_is_one_use(): void
+    {
+        [$tenant, $owner, $account, $loan] = $this->portfolio();
+        [$other, $otherOwner, $otherAccount] = $this->portfolio('OTHER');
+        $this->project($other, $otherOwner, $otherAccount, 'suspended');
+        $this->project($tenant, $owner, $account, 'suspended');
+        $operator = User::factory()->create(['password' => null]);
+        $operator->forceFill(['caona_user_id' => (string) Str::ulid()])->save();
+        \App\Models\PlatformOperator::create(['user_id' => $operator->id, 'active' => true, 'authorization_ref' => 'synthetic-approval']);
+        $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id]);
+        $headers = ['X-Presto-Tenant' => $tenant->public_id];
+        $this->post(route('portfolio.recovery.request'), ['reference' => 'CASE-123', 'purpose' => 'portability'], $headers)
+            ->assertRedirect();
+        $request = \App\Models\PortfolioDataRecoveryRequest::sole();
+        $this->postJson(route('platform.recovery.approve', $request->id), ['reference' => 'REVIEW-123'])->assertForbidden();
+        $this->actingAs($operator)->post(route('platform.recovery.approve', $request->id),
+            ['reference' => 'REVIEW-123'])->assertRedirect();
+        $this->actingAs($otherOwner)->withSession(['tenant_id' => $other->id])
+            ->postJson(route('portfolio.recovery.download', $request->id), [], ['X-Presto-Tenant' => $other->public_id])->assertNotFound();
+        $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id]);
+        $response = $this->post(route('portfolio.recovery.download', $request->id), [], $headers)->assertOk();
+        $body = $response->streamedContent();
+        $records = array_map(fn ($line) => json_decode($line, true), array_filter(explode("\n", $body)));
+        $this->assertSame('complete', end($records)['kind']);
+        $this->assertContains($loan->id, array_column(array_column(array_filter($records, fn ($r) => $r['kind'] === 'loans'), 'record'), 'id'));
+        $this->assertSame('consumed', $request->fresh()->state);
+        $this->postJson(route('portfolio.recovery.download', $request->id), [], $headers)->assertStatus(409);
+        $this->assertDatabaseHas('commercial_events', ['tenant_id' => $tenant->id, 'event' => 'data_recovery.downloaded']);
+    }
+
+    public function test_integral_recovery_rechecks_security_and_operator_authority(): void
+    {
+        [$tenant, $owner, $account] = $this->portfolio();
+        $this->project($tenant, $owner, $account, 'suspended');
+        $operator = User::factory()->create(['password' => null]);
+        $operator->forceFill(['caona_user_id' => (string) Str::ulid()])->save();
+        $role = \App\Models\PlatformOperator::create(['user_id' => $operator->id, 'active' => true, 'authorization_ref' => 'synthetic-approval']);
+        $service = app(\App\Commercial\PortfolioDataRecovery::class);
+        $request = $service->request($tenant->id, $owner, 'CASE-456', 'support');
+        $service->approve($request->id, $operator, 'REVIEW-456');
+        $role->update(['active' => false]);
+        $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id]);
+        $headers = ['X-Presto-Tenant' => $tenant->public_id];
+        $this->postJson(route('portfolio.recovery.download', $request->id), [], $headers)->assertForbidden();
+        $role->update(['active' => true]);
+        $account->update(['state' => 'blocked']);
+        $this->postJson(route('portfolio.recovery.download', $request->id), [], $headers)->assertForbidden();
+        $this->assertSame('approved', $request->fresh()->state);
+    }
+
+    public function test_membership_pages_do_not_share_operational_settings_after_suspension(): void
+    {
+        [$tenant, $owner, $account] = $this->portfolio();
+        app(TenantContext::class)->run($tenant->id, fn () => app(CommercialAccess::class)->run($tenant->id,
+            fn () => \App\Models\Setting::create(['key' => 'global_late_fee_daily_amount', 'value' => '123.45'])));
+        $this->project($tenant, $owner, $account, 'suspended');
+        $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id]);
+        $this->get(route('tenants.members'))->assertInertia(fn ($page) =>
+            $page->missing('settings.global_late_fee_daily_amount')->where('smsPricing', null));
+    }
+
 }
