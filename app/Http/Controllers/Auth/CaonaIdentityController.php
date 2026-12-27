@@ -86,7 +86,7 @@ class CaonaIdentityController extends Controller
     {
         $profile = $this->pendingProfile($request);
         if (!$profile) return $this->failed();
-        return Inertia::render('Identity/Complete', ['email' => $profile->email]);
+        return Inertia::render('Identity/Complete', ['email' => $profile->email])->toResponse($request);
     }
 
     public function link(Request $request): Response
@@ -144,11 +144,11 @@ class CaonaIdentityController extends Controller
         return redirect()->route('identity.signed-out');
     }
 
-    public function signedOut(): Response
+    public function signedOut(Request $request): Response
     {
         $coreUrl = null;
         try { $coreUrl = $this->core->configuration()['origin'].'/'; } catch (IdentityFailure) {}
-        return Inertia::render('Identity/SignedOut', ['coreUrl' => $coreUrl]);
+        return Inertia::render('Identity/SignedOut', ['coreUrl' => $coreUrl])->toResponse($request);
     }
 
     private function pendingProfile(Request $request): ?CoreProfile
