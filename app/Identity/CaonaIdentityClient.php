@@ -77,18 +77,19 @@ class CaonaIdentityClient
         return CoreProfile::fromResponse($response->json());
     }
 
-    public function revoke(#[\SensitiveParameter] string $token): void
+    public function revoke(#[\SensitiveParameter] string $token): bool
     {
         $config = $this->configuration();
         try {
-            Http::asForm()->acceptJson()->withoutRedirecting()->connectTimeout(2)->timeout(3)
+            $response = Http::asForm()->acceptJson()->withoutRedirecting()->connectTimeout(2)->timeout(3)
                 ->post($config['origin'].'/oauth/revoke', [
                     'client_id' => $config['client_id'],
                     'client_secret' => $config['client_secret'],
                     'token' => $token,
                 ]);
+            return $response->successful();
         } catch (ConnectionException) {
-            // Local logout must remain available when Core is offline.
+            return false;
         }
     }
 

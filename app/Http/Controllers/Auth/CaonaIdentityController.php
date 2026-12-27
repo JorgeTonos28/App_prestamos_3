@@ -115,14 +115,24 @@ class CaonaIdentityController extends Controller
 
     public function logout(Request $request): Response
     {
+        $userId = $request->user()?->id;
         $credentials = $this->core->open($request->session()->get(CaonaIdentityClient::SESSION));
+        $revocationAcknowledged = false;
         if ($credentials) {
-            try { $this->core->revoke($credentials['token']); } catch (IdentityFailure) {}
+            try { $revocationAcknowledged = $this->core->revoke($credentials['token']); } catch (IdentityFailure) {}
         }
-        if ($request->user()) $this->audit->record('identity.signed_out', $request->user()->id);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        if ($userId) {
+            try {
+                $this->audit->record('identity.signed_out', $userId, details: [
+                    'method' => $revocationAcknowledged ? 'revocation_acknowledged' : 'local_only',
+                ]);
+            } catch (\Throwable) {
+                \Illuminate\Support\Facades\Log::warning('identity.logout.audit_failed');
+            }
+        }
         return redirect()->route('identity.signed-out');
     }
 

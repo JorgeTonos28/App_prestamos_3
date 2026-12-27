@@ -18,6 +18,7 @@ class CaonaIdentityTest extends TestCase
     private string $subject;
     private string $account;
     private int $profileStatus = 200;
+    private int $revokeStatus = 200;
     private array $profileOverrides = [];
     private array $tokenOverrides = [];
 
@@ -47,7 +48,7 @@ class CaonaIdentityTest extends TestCase
                 ], $this->profileOverrides);
                 return Http::response(['data' => $data], $this->profileStatus);
             }
-            if ($request->url() === 'https://core.test/oauth/revoke') return Http::response('', 200);
+            if ($request->url() === 'https://core.test/oauth/revoke') return Http::response('', $this->revokeStatus);
             return Http::response('', 500);
         });
     }
@@ -210,7 +211,17 @@ class CaonaIdentityTest extends TestCase
         $this->finishCallback($this->begin());
         $this->post(route('logout'))->assertRedirect(route('identity.signed-out'));
         $this->assertGuest();
+        $this->assertSame('revocation_acknowledged', \App\Models\IdentityAuditEvent::where('event', 'identity.signed_out')->sole()->details['method']);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://core.test/oauth/revoke'
             && $request['token'] === 'synthetic-access-token');
+    }
+    public function test_logout_still_ends_the_local_session_if_core_cannot_revoke(): void
+    {
+        $this->linkedUser();
+        $this->finishCallback($this->begin());
+        $this->revokeStatus = 503;
+        $this->post(route('logout'))->assertRedirect(route('identity.signed-out'));
+        $this->assertGuest();
+        $this->assertSame('local_only', \App\Models\IdentityAuditEvent::where('event', 'identity.signed_out')->sole()->details['method']);
     }
 }
