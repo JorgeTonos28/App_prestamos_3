@@ -91,6 +91,8 @@ Aplicar una política central server-side de mutación por tenant y estado de li
 
 ### Fase 5 · Ensayo de migración
 
+El [ensayo sintético y procedimiento de migración](caona-phase-5.md) documentan las restauraciones aisladas, la conciliación y las condiciones del corte. La migración real requiere autorización independiente.
+
 Con una copia protegida y autorizada, inventariar esquema, conteos, integridad referencial, ledger, fechas, settings y archivos. Conservar IDs y relaciones, incluidos actores históricos. Vincular toda la cartera a un tenant de la titular verificada; dejar excepciones sin asignar en revisión. Importar a un entorno aislado, ejecutar migraciones aditivas con `php artisan migrate`, comparar conteos, sumas por préstamo y tipo de movimiento, saldos y muestras funcionales. Probar restauración y repetición sin duplicados. Eliminar copias de trabajo solo según retención aprobada. Salida con acta de conciliación sin datos personales en Git.
 
 ### Fase 6 · Corte controlado

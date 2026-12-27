@@ -1,0 +1,10 @@
+{
+  "engine": "mariadb",
+  "exit_code": 0,
+  "seconds": 414.539,
+  "summary": [
+    "Time: 06:53.503, Memory: 86.00 MB",
+    "Tests: 215, Assertions: 1692, PHPUnit Deprecations: 7."
+  ],
+  "version": "11.4.13-MariaDB-ubu2404"
+}

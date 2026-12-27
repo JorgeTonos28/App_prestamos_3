@@ -1,0 +1,3479 @@
+{
+  "engine": "mariadb",
+  "version": "11.4.13-MariaDB-ubu2404",
+  "backup_client_version": "11.4.13-MariaDB-ubu2404",
+  "image_id": "sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620",
+  "backup_sha256": "5867b80ccbc85977a7e0ad66e95f8a72d8d3668b5b1f717f25cced6469f7fe41",
+  "assets_zip_sha256": "a2c6bc01e0a874878a12e06f77cc875d0a2260b56cf1e7b905049bde876ab04f",
+  "backup_seconds": 0.632,
+  "total_seconds": 51.459,
+  "source_unchanged": true,
+  "source_logical_backup_unchanged": true,
+  "tables": {
+    "users": {
+      "count": 2,
+      "sha256": "4231449c4f8302f7572516aa686c51603bafbf5105b875465120dca306fb5488",
+      "minor_units": []
+    },
+    "clients": {
+      "count": 2,
+      "sha256": "2351772127a80498959909d3a73f0aa5ab324cdbf9942ad5a67b0631542d956a",
+      "minor_units": []
+    },
+    "loans": {
+      "count": 5,
+      "sha256": "ba108a96a4662d3ef5a7cb20795c97569104918237fe449c8921157d232d99d8",
+      "minor_units": {
+        "principal_initial": 492000,
+        "principal_outstanding": 326600,
+        "interest_accrued": 0,
+        "fees_accrued": 0,
+        "balance_total": 326600
+      }
+    },
+    "payments": {
+      "count": 4,
+      "sha256": "3a37ba55088a31a7069a1270978f328f9671f2d0cc2a471490e386d04814e954",
+      "minor_units": {
+        "amount": 197000,
+        "applied_principal": 165900,
+        "applied_interest": 24600,
+        "applied_fees": 6500
+      }
+    },
+    "loan_ledger_entries": {
+      "count": 17,
+      "sha256": "c0b0b9abc1bcd772bca41104f5dc2afa9cbd82ac944adaf17be906a5635f9c43",
+      "minor_units": {
+        "amount": 326600,
+        "principal_delta": 326600,
+        "interest_delta": 0,
+        "fees_delta": 0
+      }
+    },
+    "loan_refinances": {
+      "count": 1,
+      "sha256": "32a534404c9a03df70dde458f9ab596423bd76cb4df09df8bd28587d2b599d6c",
+      "minor_units": {
+        "payoff_amount": 112000
+      }
+    },
+    "loan_adjustments": {
+      "count": 1,
+      "sha256": "65e021712240b0e152d617eaa03a1fdfad9ab3e2bde495c627f4d417b9bfa532",
+      "minor_units": []
+    },
+    "sms_notifications": {
+      "count": 2,
+      "sha256": "bb24ff33bedfaa01ea71f31d864b4e8c94d387528d2913173c926fac4e3289d4",
+      "minor_units": []
+    },
+    "settings": {
+      "count": 5,
+      "sha256": "e5d14dc9ae4277b4ace1d7476975b4cd6d13f1433d2a2eaa2ab975d43e579546",
+      "minor_units": []
+    }
+  },
+  "rendered_contracts": {
+    "count": 5,
+    "sha256": "abf8b00f5b37864ba365255b993b418362bf49a93394d276bb27415de2c16a86"
+  },
+  "trials": {
+    "trial_a": {
+      "restore_seconds": 2.071,
+      "upgrade_seconds": 15.494,
+      "checks": {
+        "ddl_interrupted_and_resumed": true,
+        "ddl_table_persisted": true,
+        "backfill_replayed": true,
+        "inconsistency_rejected": true,
+        "interruption_rolled_back": true,
+        "asset_staging_replayed": true,
+        "identity_dual_proof": true,
+        "ownership_enforced": true,
+        "ledger_reconciled": true,
+        "discrepancy_detected": true,
+        "isolated": true,
+        "commercial_gate": true
+      },
+      "asset_sha256": "0e70ed6b52ece03db6a9623ea8d19b14a69f6eef86f64147360a642e7fa95ef3",
+      "reconciled": true
+    },
+    "trial_b": {
+      "restore_seconds": 1.944,
+      "upgrade_seconds": 14.195,
+      "checks": {
+        "ddl_interrupted_and_resumed": true,
+        "ddl_table_persisted": true,
+        "backfill_replayed": true,
+        "inconsistency_rejected": true,
+        "interruption_rolled_back": true,
+        "asset_staging_replayed": true,
+        "identity_dual_proof": true,
+        "ownership_enforced": true,
+        "ledger_reconciled": true,
+        "discrepancy_detected": true,
+        "isolated": true,
+        "commercial_gate": true
+      },
+      "asset_sha256": "0e70ed6b52ece03db6a9623ea8d19b14a69f6eef86f64147360a642e7fa95ef3",
+      "reconciled": true
+    }
+  },
+  "source_schema": {
+    "database_tables": [
+      "cache",
+      "cache_locks",
+      "clients",
+      "failed_jobs",
+      "job_batches",
+      "jobs",
+      "loan_adjustments",
+      "loan_ledger_entries",
+      "loan_refinances",
+      "loans",
+      "migrations",
+      "password_reset_tokens",
+      "payments",
+      "presto_phase5_lab_guard",
+      "sessions",
+      "settings",
+      "sms_notifications",
+      "users"
+    ],
+    "migrations": [
+      "0001_01_01_000000_create_users_table",
+      "0001_01_01_000001_create_cache_table",
+      "0001_01_01_000002_create_jobs_table",
+      "2026_01_09_134555_create_clients_table",
+      "2026_01_09_134555_create_loans_table",
+      "2026_01_09_134556_create_loan_ledger_entries_table",
+      "2026_01_09_134556_create_loan_refinances_table",
+      "2026_01_09_134556_create_payments_table",
+      "2026_01_10_000000_add_interest_base_to_loans_table",
+      "2026_01_10_000001_add_maturity_date_to_loans_table",
+      "2026_01_10_000002_modify_loans_start_date_to_datetime",
+      "2026_01_10_000003_revert_loans_dates_to_date_type",
+      "2026_01_11_000000_create_settings_table",
+      "2026_01_18_030141_add_consolidated_into_loan_id_to_loans_table",
+      "2026_01_18_031430_backfill_payment_id_in_ledger_entries",
+      "2026_01_19_000000_add_cancellation_fields_to_loans_table",
+      "2026_01_20_000000_add_payment_id_to_loan_ledger_entries_table",
+      "2026_01_21_000000_add_late_fees_to_loans_table",
+      "2026_02_01_000000_add_legal_fee_fields_to_loans_table",
+      "2026_02_01_000001_add_legal_fee_type_to_loan_ledger_entries_table",
+      "2026_02_02_000000_add_legal_status_fields_to_loans_table",
+      "2026_02_03_000000_add_legal_overrides_to_loans_table",
+      "2026_02_12_000100_add_triggered_by_payment_id_to_loan_ledger_entries_table",
+      "2026_02_16_000000_rename_pinky_theme_to_carolina",
+      "2026_02_25_000000_add_cutoff_and_accrual_modes_to_loans_table",
+      "2026_02_26_000000_add_cutoff_behavior_fields_to_loans_table",
+      "2026_02_28_000000_add_archive_fields_to_loans_table",
+      "2026_02_28_010000_add_client_code_to_clients_table",
+      "2026_02_28_020000_add_document_type_to_clients_table",
+      "2026_03_15_000000_add_under_adjustment_status_and_loan_adjustments_table",
+      "2026_08_07_235500_create_sms_notifications_table",
+      "2026_08_08_000000_add_tracking_fields_to_sms_notifications_table",
+      "2026_08_08_010000_add_ack_requested_to_sms_notifications_table",
+      "2026_08_10_230000_correct_labsmobile_delivery_timestamps",
+      "2026_09_16_000000_add_overdue_sms_start_day_setting"
+    ],
+    "domain_tables": {
+      "users": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "email_verified_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "password",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "remember_token",
+            "type": "varchar",
+            "definition": "varchar(100)",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "email"
+            ],
+            "unique": true,
+            "primary": false
+          }
+        ],
+        "foreign_keys": []
+      },
+      "clients": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_code",
+            "type": "varchar",
+            "definition": "varchar(20)",
+            "nullable": true
+          },
+          {
+            "name": "document_type",
+            "type": "enum",
+            "definition": "enum('cedula','passport')",
+            "nullable": false
+          },
+          {
+            "name": "national_id",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "first_name",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "last_name",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "email",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "address",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "definition": "enum('active','inactive')",
+            "nullable": false
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "deleted_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "client_code"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "national_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": []
+      },
+      "loans": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "code",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "definition": "enum('draft','active','closed','closed_refinanced','defaulted','cancelled','written_off','under_adjustment')",
+            "nullable": false
+          },
+          {
+            "name": "is_archived",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "archived_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "legal_status",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "legal_entered_at",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "legal_auto_enabled",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "legal_days_overdue_threshold",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": true
+          },
+          {
+            "name": "legal_entry_fee_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": true
+          },
+          {
+            "name": "cancellation_reason",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "cancellation_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "start_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": false
+          },
+          {
+            "name": "maturity_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "modality",
+            "type": "enum",
+            "definition": "enum('daily','weekly','biweekly','monthly')",
+            "nullable": false
+          },
+          {
+            "name": "monthly_rate",
+            "type": "decimal",
+            "definition": "decimal(8,2)",
+            "nullable": false
+          },
+          {
+            "name": "interest_mode",
+            "type": "enum",
+            "definition": "enum('simple','compound')",
+            "nullable": false
+          },
+          {
+            "name": "interest_base",
+            "type": "enum",
+            "definition": "enum('principal','total_balance')",
+            "nullable": false
+          },
+          {
+            "name": "days_in_month_convention",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "days_in_period_weekly",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "days_in_period_biweekly",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "installment_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "target_term_periods",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": true
+          },
+          {
+            "name": "currency",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "principal_initial",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "principal_outstanding",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "interest_accrued",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "fees_accrued",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "enable_late_fees",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_daily_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": true
+          },
+          {
+            "name": "late_fee_grace_period",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_cutoff_mode",
+            "type": "enum",
+            "definition": "enum('dynamic_payment','fixed_cutoff')",
+            "nullable": false
+          },
+          {
+            "name": "payment_accrual_mode",
+            "type": "enum",
+            "definition": "enum('realtime','cutoff_only')",
+            "nullable": false
+          },
+          {
+            "name": "cutoff_anchor_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "cutoff_cycle_mode",
+            "type": "enum",
+            "definition": "enum('calendar','fixed_dates')",
+            "nullable": false
+          },
+          {
+            "name": "month_day_count_mode",
+            "type": "enum",
+            "definition": "enum('exact','thirty')",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_trigger_type",
+            "type": "enum",
+            "definition": "enum('days','installments')",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_trigger_value",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": true
+          },
+          {
+            "name": "late_fee_day_type",
+            "type": "enum",
+            "definition": "enum('business','calendar')",
+            "nullable": false
+          },
+          {
+            "name": "balance_total",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "last_accrual_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "next_due_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "legal_fee_enabled",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "legal_fee_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "legal_fee_financed",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "consolidated_into_loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "code"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "consolidated_into_loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "consolidated_into_loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          }
+        ]
+      },
+      "payments": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "paid_at",
+            "type": "datetime",
+            "definition": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "method",
+            "type": "enum",
+            "definition": "enum('cash','transfer','card','other')",
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "applied_interest",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "applied_principal",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "applied_fees",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          }
+        ]
+      },
+      "loan_ledger_entries": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "payment_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "triggered_by_payment_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "type",
+            "type": "enum",
+            "definition": "enum('disbursement','interest_accrual','payment','fee_accrual','legal_fee','adjustment','refinance_payoff','write_off','cancellation')",
+            "nullable": false
+          },
+          {
+            "name": "occurred_at",
+            "type": "datetime",
+            "definition": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "principal_delta",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "interest_delta",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "fees_delta",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "balance_after",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": true
+          },
+          {
+            "name": "meta",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "payment_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "triggered_by_payment_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "payment_id"
+            ],
+            "table": "payments",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "triggered_by_payment_id"
+            ],
+            "table": "payments",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          }
+        ]
+      },
+      "loan_refinances": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "new_loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "old_loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "payoff_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "new_loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "old_loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "new_loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "old_loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          }
+        ]
+      },
+      "loan_adjustments": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "opened_by",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "reason",
+            "type": "text",
+            "definition": "text",
+            "nullable": false
+          },
+          {
+            "name": "snapshot",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          },
+          {
+            "name": "opened_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": false
+          },
+          {
+            "name": "closed_by",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "close_notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "closed_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "closed_by"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "loan_id",
+              "closed_at"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "opened_by"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "closed_by"
+            ],
+            "table": "users",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "opened_by"
+            ],
+            "table": "users",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "sms_notifications": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "phone",
+            "type": "varchar",
+            "definition": "varchar(20)",
+            "nullable": false
+          },
+          {
+            "name": "message",
+            "type": "text",
+            "definition": "text",
+            "nullable": false
+          },
+          {
+            "name": "provider",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "provider_subid",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "api_code",
+            "type": "varchar",
+            "definition": "varchar(20)",
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "error_message",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "sent_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "delivered_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "notification_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": false
+          },
+          {
+            "name": "message_sequence",
+            "type": "smallint",
+            "definition": "smallint(5) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "sent_by_user_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "source",
+            "type": "varchar",
+            "definition": "varchar(30)",
+            "nullable": false
+          },
+          {
+            "name": "segment_count",
+            "type": "smallint",
+            "definition": "smallint(5) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "credits_used",
+            "type": "decimal",
+            "definition": "decimal(10,4)",
+            "nullable": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "decimal",
+            "definition": "decimal(12,4)",
+            "nullable": false
+          },
+          {
+            "name": "cost_currency",
+            "type": "varchar",
+            "definition": "varchar(3)",
+            "nullable": false
+          },
+          {
+            "name": "provider_response",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          },
+          {
+            "name": "ack_requested",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "delivery_details",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "client_id",
+              "notification_date",
+              "provider",
+              "message_sequence"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "notification_date"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "provider_subid"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "sent_by_user_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "source"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "unique": false,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "sent_by_user_id"
+            ],
+            "table": "users",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          }
+        ]
+      },
+      "settings": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "key",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "value",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "key"
+            ],
+            "unique": true,
+            "primary": false
+          }
+        ],
+        "foreign_keys": []
+      }
+    }
+  },
+  "target_schema": {
+    "database_tables": [
+      "cache",
+      "cache_locks",
+      "clients",
+      "commercial_checkout_attempts",
+      "commercial_events",
+      "commercial_owner_transfers",
+      "failed_jobs",
+      "identity_audit_events",
+      "identity_session_revocations",
+      "job_batches",
+      "jobs",
+      "loan_adjustments",
+      "loan_ledger_entries",
+      "loan_refinances",
+      "loans",
+      "migrations",
+      "password_reset_tokens",
+      "payments",
+      "platform_operators",
+      "portfolio_data_recovery_requests",
+      "presto_phase5_lab_guard",
+      "sessions",
+      "settings",
+      "sms_notifications",
+      "tenant_commercial_accounts",
+      "tenant_history_items",
+      "tenant_history_snapshots",
+      "tenant_invitations",
+      "tenant_memberships",
+      "tenants",
+      "users"
+    ],
+    "migrations": [
+      "0001_01_01_000000_create_users_table",
+      "0001_01_01_000001_create_cache_table",
+      "0001_01_01_000002_create_jobs_table",
+      "2026_01_09_134555_create_clients_table",
+      "2026_01_09_134555_create_loans_table",
+      "2026_01_09_134556_create_loan_ledger_entries_table",
+      "2026_01_09_134556_create_loan_refinances_table",
+      "2026_01_09_134556_create_payments_table",
+      "2026_01_10_000000_add_interest_base_to_loans_table",
+      "2026_01_10_000001_add_maturity_date_to_loans_table",
+      "2026_01_10_000002_modify_loans_start_date_to_datetime",
+      "2026_01_10_000003_revert_loans_dates_to_date_type",
+      "2026_01_11_000000_create_settings_table",
+      "2026_01_18_030141_add_consolidated_into_loan_id_to_loans_table",
+      "2026_01_18_031430_backfill_payment_id_in_ledger_entries",
+      "2026_01_19_000000_add_cancellation_fields_to_loans_table",
+      "2026_01_20_000000_add_payment_id_to_loan_ledger_entries_table",
+      "2026_01_21_000000_add_late_fees_to_loans_table",
+      "2026_02_01_000000_add_legal_fee_fields_to_loans_table",
+      "2026_02_01_000001_add_legal_fee_type_to_loan_ledger_entries_table",
+      "2026_02_02_000000_add_legal_status_fields_to_loans_table",
+      "2026_02_03_000000_add_legal_overrides_to_loans_table",
+      "2026_02_12_000100_add_triggered_by_payment_id_to_loan_ledger_entries_table",
+      "2026_02_16_000000_rename_pinky_theme_to_carolina",
+      "2026_02_25_000000_add_cutoff_and_accrual_modes_to_loans_table",
+      "2026_02_26_000000_add_cutoff_behavior_fields_to_loans_table",
+      "2026_02_28_000000_add_archive_fields_to_loans_table",
+      "2026_02_28_010000_add_client_code_to_clients_table",
+      "2026_02_28_020000_add_document_type_to_clients_table",
+      "2026_03_15_000000_add_under_adjustment_status_and_loan_adjustments_table",
+      "2026_08_07_235500_create_sms_notifications_table",
+      "2026_08_08_000000_add_tracking_fields_to_sms_notifications_table",
+      "2026_08_08_010000_add_ack_requested_to_sms_notifications_table",
+      "2026_08_10_230000_correct_labsmobile_delivery_timestamps",
+      "2026_09_16_000000_add_overdue_sms_start_day_setting",
+      "2026_12_26_000001_create_tenant_structure",
+      "2026_12_26_000002_add_tenant_ownership",
+      "2026_12_26_000003_add_tenant_relationship_constraints",
+      "2026_12_26_000005_unique_sms_provider_reference",
+      "2026_12_26_000006_guard_consolidation_client",
+      "2026_12_27_000001_add_caona_identity_to_users",
+      "2026_12_27_000002_create_identity_invitations_and_audit",
+      "2026_12_27_000003_create_identity_session_revocations",
+      "2026_12_28_000001_create_commercial_projection_tables",
+      "2026_12_28_000002_track_commercial_owner_revisions",
+      "2026_12_29_000001_create_commercial_owner_transfers",
+      "2026_12_30_000001_add_commercial_accrual_recovery",
+      "2026_12_30_000002_add_commercial_policy_and_history",
+      "2026_12_30_000003_create_portfolio_data_recovery_requests",
+      "2026_12_26_000004_require_tenant_ownership"
+    ],
+    "domain_tables": {
+      "users": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "email_verified_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "password",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "remember_token",
+            "type": "varchar",
+            "definition": "varchar(100)",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "caona_user_id",
+            "type": "char",
+            "definition": "char(26)",
+            "nullable": true
+          },
+          {
+            "name": "identity_linked_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "caona_user_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "email"
+            ],
+            "unique": true,
+            "primary": false
+          }
+        ],
+        "foreign_keys": []
+      },
+      "clients": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_code",
+            "type": "varchar",
+            "definition": "varchar(20)",
+            "nullable": true
+          },
+          {
+            "name": "document_type",
+            "type": "enum",
+            "definition": "enum('cedula','passport')",
+            "nullable": false
+          },
+          {
+            "name": "national_id",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "first_name",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "last_name",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "phone",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "email",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "address",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "definition": "enum('active','inactive')",
+            "nullable": false
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "deleted_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "tenant_id",
+              "client_code"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "national_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "loans": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "code",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "definition": "enum('draft','active','closed','closed_refinanced','defaulted','cancelled','written_off','under_adjustment')",
+            "nullable": false
+          },
+          {
+            "name": "is_archived",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "archived_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "legal_status",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "legal_entered_at",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "legal_auto_enabled",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "legal_days_overdue_threshold",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": true
+          },
+          {
+            "name": "legal_entry_fee_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": true
+          },
+          {
+            "name": "cancellation_reason",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "cancellation_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "start_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": false
+          },
+          {
+            "name": "maturity_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "modality",
+            "type": "enum",
+            "definition": "enum('daily','weekly','biweekly','monthly')",
+            "nullable": false
+          },
+          {
+            "name": "monthly_rate",
+            "type": "decimal",
+            "definition": "decimal(8,2)",
+            "nullable": false
+          },
+          {
+            "name": "interest_mode",
+            "type": "enum",
+            "definition": "enum('simple','compound')",
+            "nullable": false
+          },
+          {
+            "name": "interest_base",
+            "type": "enum",
+            "definition": "enum('principal','total_balance')",
+            "nullable": false
+          },
+          {
+            "name": "days_in_month_convention",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "days_in_period_weekly",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "days_in_period_biweekly",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "installment_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "target_term_periods",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": true
+          },
+          {
+            "name": "currency",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "principal_initial",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "principal_outstanding",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "interest_accrued",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "fees_accrued",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "enable_late_fees",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_daily_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": true
+          },
+          {
+            "name": "late_fee_grace_period",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_cutoff_mode",
+            "type": "enum",
+            "definition": "enum('dynamic_payment','fixed_cutoff')",
+            "nullable": false
+          },
+          {
+            "name": "payment_accrual_mode",
+            "type": "enum",
+            "definition": "enum('realtime','cutoff_only')",
+            "nullable": false
+          },
+          {
+            "name": "cutoff_anchor_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "cutoff_cycle_mode",
+            "type": "enum",
+            "definition": "enum('calendar','fixed_dates')",
+            "nullable": false
+          },
+          {
+            "name": "month_day_count_mode",
+            "type": "enum",
+            "definition": "enum('exact','thirty')",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_trigger_type",
+            "type": "enum",
+            "definition": "enum('days','installments')",
+            "nullable": false
+          },
+          {
+            "name": "late_fee_trigger_value",
+            "type": "int",
+            "definition": "int(11)",
+            "nullable": true
+          },
+          {
+            "name": "late_fee_day_type",
+            "type": "enum",
+            "definition": "enum('business','calendar')",
+            "nullable": false
+          },
+          {
+            "name": "balance_total",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "last_accrual_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "next_due_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": true
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "legal_fee_enabled",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "legal_fee_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "legal_fee_financed",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "consolidated_into_loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "consolidated_into_loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "code"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "id",
+              "client_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "consolidated_into_loan_id",
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "consolidated_into_loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "consolidated_into_loan_id",
+              "client_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id",
+              "client_id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "tenant_id",
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "consolidated_into_loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "payments": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "paid_at",
+            "type": "datetime",
+            "definition": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "method",
+            "type": "enum",
+            "definition": "enum('cash','transfer','card','other')",
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "applied_interest",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "applied_principal",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "applied_fees",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "id",
+              "loan_id"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id",
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id",
+              "client_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id",
+              "client_id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "loan_ledger_entries": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "payment_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "triggered_by_payment_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "type",
+            "type": "enum",
+            "definition": "enum('disbursement','interest_accrual','payment','fee_accrual','legal_fee','adjustment','refinance_payoff','write_off','cancellation')",
+            "nullable": false
+          },
+          {
+            "name": "occurred_at",
+            "type": "datetime",
+            "definition": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "principal_delta",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "interest_delta",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "fees_delta",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "balance_after",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": true
+          },
+          {
+            "name": "meta",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "payment_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "triggered_by_payment_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "payment_id",
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "triggered_by_payment_id",
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "payment_id"
+            ],
+            "table": "payments",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "triggered_by_payment_id"
+            ],
+            "table": "payments",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "payment_id",
+              "loan_id"
+            ],
+            "table": "payments",
+            "references": [
+              "tenant_id",
+              "id",
+              "loan_id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "triggered_by_payment_id",
+              "loan_id"
+            ],
+            "table": "payments",
+            "references": [
+              "tenant_id",
+              "id",
+              "loan_id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "loan_refinances": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "new_loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "old_loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "payoff_amount",
+            "type": "decimal",
+            "definition": "decimal(14,2)",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "new_loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "old_loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "new_loan_id",
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "old_loan_id",
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "new_loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "old_loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "new_loan_id",
+              "client_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id",
+              "client_id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "old_loan_id",
+              "client_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id",
+              "client_id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "loan_adjustments": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "opened_by",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "reason",
+            "type": "text",
+            "definition": "text",
+            "nullable": false
+          },
+          {
+            "name": "snapshot",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          },
+          {
+            "name": "opened_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": false
+          },
+          {
+            "name": "closed_by",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "close_notes",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "closed_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "closed_by"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "loan_id",
+              "closed_at"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "opened_by"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "closed_by"
+            ],
+            "table": "users",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "opened_by"
+            ],
+            "table": "users",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "sms_notifications": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "client_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "loan_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "phone",
+            "type": "varchar",
+            "definition": "varchar(20)",
+            "nullable": false
+          },
+          {
+            "name": "message",
+            "type": "text",
+            "definition": "text",
+            "nullable": false
+          },
+          {
+            "name": "provider",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "provider_subid",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": true
+          },
+          {
+            "name": "api_code",
+            "type": "varchar",
+            "definition": "varchar(20)",
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "error_message",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "sent_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "delivered_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "notification_date",
+            "type": "date",
+            "definition": "date",
+            "nullable": false
+          },
+          {
+            "name": "message_sequence",
+            "type": "smallint",
+            "definition": "smallint(5) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "sent_by_user_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": true
+          },
+          {
+            "name": "source",
+            "type": "varchar",
+            "definition": "varchar(30)",
+            "nullable": false
+          },
+          {
+            "name": "segment_count",
+            "type": "smallint",
+            "definition": "smallint(5) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "credits_used",
+            "type": "decimal",
+            "definition": "decimal(10,4)",
+            "nullable": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "decimal",
+            "definition": "decimal(12,4)",
+            "nullable": false
+          },
+          {
+            "name": "cost_currency",
+            "type": "varchar",
+            "definition": "varchar(3)",
+            "nullable": false
+          },
+          {
+            "name": "provider_response",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          },
+          {
+            "name": "ack_requested",
+            "type": "tinyint",
+            "definition": "tinyint(1)",
+            "nullable": false
+          },
+          {
+            "name": "delivery_details",
+            "type": "longtext",
+            "definition": "longtext",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "client_id",
+              "notification_date",
+              "provider",
+              "message_sequence"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "notification_date"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "provider_subid"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "sent_by_user_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "source"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "provider",
+              "provider_subid"
+            ],
+            "unique": true,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id",
+              "client_id"
+            ],
+            "unique": false,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "id"
+            ],
+            "delete": "cascade",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "loan_id"
+            ],
+            "table": "loans",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "sent_by_user_id"
+            ],
+            "table": "users",
+            "references": [
+              "id"
+            ],
+            "delete": "set null",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "client_id"
+            ],
+            "table": "clients",
+            "references": [
+              "tenant_id",
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "loan_id",
+              "client_id"
+            ],
+            "table": "loans",
+            "references": [
+              "tenant_id",
+              "id",
+              "client_id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      },
+      "settings": {
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          },
+          {
+            "name": "key",
+            "type": "varchar",
+            "definition": "varchar(255)",
+            "nullable": false
+          },
+          {
+            "name": "value",
+            "type": "text",
+            "definition": "text",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamp",
+            "definition": "timestamp",
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "bigint",
+            "definition": "bigint(20) unsigned",
+            "nullable": false
+          }
+        ],
+        "indexes": [
+          {
+            "columns": [
+              "id"
+            ],
+            "unique": true,
+            "primary": true
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "key"
+            ],
+            "unique": true,
+            "primary": false
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants",
+            "references": [
+              "id"
+            ],
+            "delete": "restrict",
+            "update": "restrict"
+          }
+        ]
+      }
+    }
+  }
+}

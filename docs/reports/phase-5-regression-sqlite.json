@@ -1,0 +1,10 @@
+{
+  "engine": "sqlite",
+  "exit_code": 0,
+  "seconds": 87.774,
+  "summary": [
+    "Time: 01:26.470, Memory: 84.00 MB",
+    "Tests: 215, Assertions: 1608, PHPUnit Deprecations: 7, Skipped: 8."
+  ],
+  "version": "SQLite in-memory"
+}
