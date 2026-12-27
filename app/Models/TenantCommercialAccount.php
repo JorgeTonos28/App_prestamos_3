@@ -12,6 +12,7 @@ class TenantCommercialAccount extends Model
     {
         return [
             'owner_revision' => 'integer',
+            'core_owner_revision' => 'integer',
             'covered_until' => 'immutable_datetime',
             'verified_at' => 'immutable_datetime',
             'valid_until' => 'immutable_datetime',
