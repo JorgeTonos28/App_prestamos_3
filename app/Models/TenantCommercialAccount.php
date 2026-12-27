@@ -11,6 +11,13 @@ class TenantCommercialAccount extends Model
     protected function casts(): array
     {
         return [
+            'coverage_ended_at' => 'immutable_datetime',
+            'grace_until' => 'immutable_datetime',
+            'suspension_at' => 'immutable_datetime',
+            'history_guard_started_at' => 'immutable_datetime',
+            'last_domain_write_at' => 'immutable_datetime',
+            'reconciliation_required_at' => 'immutable_datetime',
+            'reconciliation_confirmed_at' => 'immutable_datetime',
             'owner_revision' => 'integer',
             'core_owner_revision' => 'integer',
             'covered_until' => 'immutable_datetime',
