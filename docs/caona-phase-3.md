@@ -1,53 +1,62 @@
-# Fase 3 · Membresía comercial
+# Fase 3 · Consistencia comercial y recuperación
 
-La rama parte de la Fase 2 aprobada en `beb9ad4e0ca1cb0ef921c5ef8895127576f82cca`. Depende del PR #52 y, a través de él, de los PR #51 y #50. El contrato de Core se entrega en el [Draft PR #35](https://github.com/JorgeTonos28/caonalabs_web_portal/pull/35), basado en `76dcb32b76eb3159e46182e536a07a327b199fbf`. Ambas propuestas permanecen en borrador.
+Presto depende de la Fase 2 del [PR #52](https://github.com/JorgeTonos28/App_prestamos_3/pull/52), que a su vez depende de las fases 1 y 0. El contrato complementario está en el [Draft PR #35 de Core](https://github.com/JorgeTonos28/caonalabs_web_portal/pull/35). Ambos PR permanecen sin fusionar. El contrato es exclusivo de Sandbox y está deshabilitado por defecto.
 
-## Arquitectura
+## Modelo y límites
 
-Cada cartera conserva su identificador público y sus datos financieros. Core crea una organización y una cuenta comercial independientes por cartera y ambiente. Una persona puede gestionar varias cuentas. La identidad individual no concede por sí sola derechos comerciales sobre las carteras.
+Cada cartera tiene una organización y cuenta comercial independientes en Core. Una persona puede ser propietaria de varias cuentas. Core administra catálogo, Checkout, portal, suscripciones, webhooks y derechos. Presto mantiene el vínculo y una proyección mínima por cartera. La propiedad comercial exige una membresía local de propietario activa y una identidad federada verificada. El panel global requiere un operador autorizado explícitamente y no concede acceso financiero.
 
-Presto identifica a una persona propietaria comercial entre las membresías locales activas. La selección, transferencia o recuperación de esa propiedad requiere una membresía de propietario vigente. Una revisión creciente impide reutilizar vínculos anteriores. Core autentica al usuario mediante OAuth y verifica una prueba firmada por el servidor de Presto, limitada a la cartera, operación, oferta, clave de idempotencia, ambiente, revisión y vencimiento.
+La suspensión financiera por impago queda para la Fase 4. Los estados de esta fase dejan intactos préstamos, pagos, devengos y ledger. No se almacenan tarjetas, pruebas firmadas ni enlaces alojados en Presto.
 
-El acceso directo a la facturación genérica de una cuenta gestionada queda bloqueado en Core. Las operaciones comerciales pasan por el contrato de carteras. Core administra clientes Stripe, Checkout, Portal, webhooks, suscripciones y derechos. Presto conserva identificadores comerciales, estado mínimo, vigencia de verificación y auditoría. No almacena tarjetas, tokens de Stripe ni URLs de sesiones alojadas.
+## Hallazgos y correcciones
 
-Vamo utiliza un contrato M2M específico para ligas, su propio estado de licencia y recuperación de Checkout. Presto no invoca esos endpoints ni modifica Vamo. Se reutilizan el motor genérico de facturación, el catálogo, la proyección de derechos y la reconciliación de webhooks de Core.
+| Criticidad | Evidencia | Corrección |
+| --- | --- | --- |
+| Alta | La revisión local podía adelantarse a Core y una respuesta perdida dejaba propietarios divergentes. | Transferencia persistente pendiente, confirmación explícita de Core e idempotencia por UUID. |
+| Alta | Una sesión alojada podía seguir operativa después del vencimiento local. | Core consulta el estado del Checkout al transferir. Un portal emitido bloquea la transferencia hasta registrar una confirmación independiente de cierre del proveedor. |
+| Alta | Las operaciones podían competir con la revocación de una membresía. | Presto serializa autorización, cambios de membresía y preparación bajo el bloqueo de cartera. Core bloquea cuenta y vínculo al reservar operaciones y al conciliar. |
+| Alta | Un estado pagado o un derecho anterior podía confundirse con cobertura efectiva. | Presto invalida proyecciones ante errores y limita su vigencia. Core exige cobertura confirmada de la suscripción correspondiente, sin usar facturas de importe cero para extender la cobertura de Presto. |
+| Media | Un portal con configuración amplia podía permitir cambios comerciales ajenos al contrato. | Core exige una configuración Stripe Test dedicada, sin página de acceso ni cambios de plan, con cancelación y actualización de método de pago autorizadas. |
+| Media | La vigencia de una sesión de Checkout o una respuesta ambigua podía confundirse con cobertura manual o generar solapamientos. | Registro de cobertura independiente, vencimiento explícito, controles de solapamiento y rechazo de diferimiento con menos de 48 horas. |
 
-## Contratación
+## Transferencia y recuperación
 
-Los cuatro periodos tienen la misma funcionalidad. Los precios por periodo antes de impuestos son USD 39.00 mensual, USD 111.15 trimestral, USD 198.90 semestral y USD 374.40 anual. Los descuentos equivalentes son 0 %, 5 %, 15 % y 20 %. Core verifica la correspondencia entre las ofertas publicadas, las cantidades esperadas y los precios existentes en Stripe Test antes de crear Checkout.
+1. Un propietario comercial activo solicita transferir a otro propietario activo y federado. Presto registra el UUID, origen, destino y revisión base. Mantiene el propietario y la revisión anteriores e invalida la proyección comercial.
+2. Mientras exista una transferencia pendiente, Presto rechaza nuevas operaciones comerciales. La autorización financiera sigue dependiendo de las membresías operativas.
+3. Core valida el principal OAuth, el alcance, la firma de Presto, la cartera, el ambiente y la revisión. Persiste la intención antes de consultar operaciones alojadas. Bloquea nuevas reservas comerciales mientras la intención esté pendiente.
+4. Core verifica la propiedad y el estado de la cuenta y organización. Un Checkout abierto o incierto bloquea la transferencia. Un portal emitido también la bloquea hasta que un administrador autorizado registre evidencia independiente de su cierre en el proveedor. El tiempo local no demuestra el cierre.
+5. Core cambia la propiedad de la organización y la revisión en una transacción, conservando la cuenta y la suscripción. Presto actualiza su propietario solo al recibir la confirmación exacta de cuenta, organización, cartera, propietario y revisión.
+6. Ante caída, respuesta ambigua o reintento, se reutiliza el UUID. Un resultado confirmado se devuelve de nuevo. Si el destino perdió su membresía, el origen puede solicitar cancelación. Core conserva un resultado terminal y mantiene una transferencia ya confirmada. Si Core confirmó antes de la revocación local, Presto registra ese hecho y la membresía revocada sigue sin autorización.
+7. Si ambos participantes perdieron su membresía, un operador de plataforma activo puede solicitar una cancelación administrativa con referencia auditada. Si quedó un propietario comercial sin membresía y no hay transferencia pendiente, el comando de desarrollo `platform:recover-commercial-owner` prepara una recuperación auditada. El propietario destino debe confirmarla desde su sesión. Los comandos requieren `--apply` para escribir y están limitados a desarrollo.
 
-El propietario confirma el vínculo desde Membresía. Core devuelve el catálogo y el estado comercial. Presto crea una clave de idempotencia local antes de solicitar Checkout. Una respuesta incierta conserva esa clave para recuperación. El retorno de Stripe consulta el estado de Core y nunca concede cobertura. Las URL alojadas deben usar HTTPS y el dominio exacto de Stripe. El portal se solicita desde Core con autorización de propietario.
+La confirmación de cierre del portal es una **atestación humana**. Se debe comprobar en el proveedor que la sesión ya no permite operar antes de ejecutar `workspace:confirm-portal-closure` en Core. No se supone que cerrar sesión en Presto revoque un enlace alojado. Sin evidencia suficiente se mantiene la transferencia bloqueada.
 
-La configuración fiscal de Sandbox puede ser `automatic` o `none`. Si permanece sin configurar, Core rechaza Checkout. En modo automático, Stripe solicita la dirección de facturación y calcula los impuestos aplicables. El tratamiento fiscal de Live requiere aprobación independiente.
+## Cobertura histórica y primer cobro
 
-## Estados y límites
+Carolina es una clienta ordinaria. Se conserva su usuario y cartera históricos mediante la vinculación de Fase 2. Un administrador autorizado de Core puede registrar en desarrollo una cobertura pagada externamente con actor, referencia, motivo y vencimiento. El vencimiento registrado determina el periodo ya pagado. No se crea una transacción Stripe ficticia ni una exención permanente.
 
-Core distingue ausencia de suscripción, contratación pendiente, cobertura activa, cancelación al vencimiento, renovación pendiente, pago atrasado, cobertura vencida, bloqueo y cobertura manual temporal. La cobertura pagada exige una suscripción confirmada y el derecho correspondiente a esa misma suscripción. Los bloqueos prevalecen sobre la cobertura.
+| Escenario | Resultado esperado |
+| --- | --- |
+| Cobertura vigente y Checkout autorizado | Core solicita un periodo inicial diferido hasta el vencimiento registrado. La titular registra su tarjeta en Stripe. Solo la confirmación comercial efectiva concede cobertura posterior. |
+| Cancelación durante el diferimiento | La cobertura manual sigue hasta su fecha original. La cancelación no produce un cobro simulado ni prolonga esa fecha. |
+| Fallo del primer cobro | Core informa impago o falta de cobertura confirmada. No se extiende la cobertura manual. |
+| Cobertura vencida y suscripción sin confirmar | Se informa estado pendiente, vencido o impago según evidencia de Core. No se concede cobertura por el retorno de Checkout. |
+| Checkout interrumpido o respuesta perdida | Se conserva la clave idempotente y se consulta el estado del proveedor. Se reutiliza la operación o se inicia otra únicamente tras confirmar el cierre. |
+| Solapamiento o cancelación administrativa | Core rechaza registrar o revocar coberturas cuando existen operaciones o suscripciones incompatibles. Se requiere conciliación. |
+| Menos de 48 horas restantes | Core rechaza el diferimiento. Avisar a la titular del vencimiento exacto y coordinar un Checkout ordinario después de vencer. Verificar la cobertura efectiva antes de comunicar la reactivación. Puede existir un intervalo sin cobertura. Cualquier excepción comercial requiere una decisión administrativa explícita y evidencia. No se añaden días automáticamente. |
 
-La proyección local caduca como máximo a los 30 segundos y nunca después del fin de cobertura. Una respuesta fallida invalida la proyección. La interfaz consulta Core para presentar el estado vigente. Esta fase todavía no aplica restricciones comerciales a las escrituras financieras existentes. La política de suspensión y devengos pertenece a la Fase 4.
+La contratación posterior usa los cuatro periodos ordinarios. Core valida USD 39.00 mensual, 111.15 trimestral, 198.90 semestral y 374.40 anual antes de impuestos, equivalentes a descuentos del 0 %, 5 %, 15 % y 20 %. Los precios deben existir y verificarse en Stripe Test. La configuración fiscal debe aprobarse antes de contratar.
 
-El panel global muestra carteras, propietarios locales, vínculos, estado, vigencia e incidencias. Requiere una autorización local explícita de operador comercial. No concede membresías de cartera ni acceso a clientes, préstamos, pagos o ledger. El alta local de operadores está limitada a desarrollo mediante `platform:commercial-operator`, con referencia y aplicación explícita.
+## Estados y contrato para Fase 4
 
-## Carolina
+Core diferencia cobertura confirmada activa o cancelada al vencimiento, cobertura manual vigente, renovación pendiente, impago, cobertura vencida, bloqueo de seguridad, sincronización pendiente y Checkout incierto. Core inaccesible se registra localmente como `core_unavailable`. La indisponibilidad por sí sola no demuestra revocación ni impago. Los estados bloqueados prevalecen sobre la cobertura. Presto invalida derechos ante error, limita la proyección a 30 segundos y nunca la prolonga más allá de la cobertura. Cada proyección está vinculada a la cartera, cuenta, propietario, revisión y ambiente.
 
-El procedimiento se simula con datos sintéticos. La futura aceptación requiere verificar la identidad histórica mediante el procedimiento de Fase 2, conservar la cartera existente y confirmar su vínculo comercial. Un operador autorizado deberá comprobar el periodo pagado fuera de Stripe y registrar en Core una cobertura con actor, evidencia, motivo y vencimiento. No se crea una transacción Stripe ficticia ni una licencia permanente.
+Los estados comerciales no se usan todavía para denegar escrituras financieras. La política de suspensión, devengos pendientes y reactivación requiere una fase posterior.
 
-Cuando exista cobertura manual válida, Core puede coordinar el primer cobro mediante el fin de prueba de Stripe en la fecha de vencimiento. Si quedan menos de 48 horas, se requiere esperar al vencimiento o resolver el caso operativo. Carolina elegirá el periodo e introducirá su método de pago personalmente en Stripe. La cobertura manual y la suscripción se verifican antes de declarar la transición completa.
+## Validación y límites
 
-## Seguridad y operación
+Las pruebas sintéticas de Presto cubren vínculos independientes, permisos, fallos parciales, respuesta perdida, cancelación, recuperación administrativa y carreras con procesos separados sobre MariaDB. Las pruebas de Core cubren el contrato firmado, operaciones alojadas, cobertura manual, primer cobro simulado, estados, catálogo y políticas del portal. Se mantienen las suites financieras y de identidad y se compila el frontend.
 
-Una transferencia conserva la cuenta Core y aumenta la revisión. Core rechaza revisiones anteriores y bloquea la transferencia mientras exista una operación alojada pendiente dentro de su vigencia local. Las sesiones de Stripe ya emitidas tienen su propia vigencia y no se revocan mediante el cierre de sesión de Presto. Un incidente de propiedad exige revisar las sesiones alojadas y la configuración del portal en Stripe.
+Presto ejecutó 195 pruebas en SQLite, con 7 omitidas por requerir MariaDB, y 195 en MariaDB 11.4 aislada, con 1547 aserciones. SQLite registró 1474 aserciones. Ambas ejecuciones informaron 7 deprecaciones de PHPUnit. La compilación de Vite terminó correctamente. Core ejecutó 440 pruebas en SQLite, con 2 omitidas y 2806 aserciones. Los resultados adicionales de MariaDB de Core se consignan en el PR.
 
-El contrato nuevo admite únicamente Sandbox y está deshabilitado por defecto. Se necesitan un cliente OAuth confidencial dedicado con `read:me`, `billing:read`, `billing:write` y `billing:portal`, la clave compartida de pruebas, el catálogo Stripe Test verificado y la URL HTTPS de retorno configurada en Core. No se han creado cuentas, precios Stripe, coberturas o cobros reales.
-
-## Validación de desarrollo
-
-- Presto ejecutó la suite completa en SQLite con 187 pruebas, 1416 aserciones y cuatro pruebas de concurrencia omitidas por requerir MariaDB. En MariaDB 11.4 aislada pasaron las 187 pruebas y 1457 aserciones. PHPUnit informó siete deprecaciones en ambas ejecuciones.
-- Las pruebas comerciales cubren carteras independientes, autorización por propietario, vínculo histórico sintético, transferencias, caducidad, respuestas inciertas, reintentos y ausencia de escrituras financieras. Los servicios remotos se sustituyeron por dobles de prueba.
-- Core ejecutó siete pruebas nuevas del contrato en SQLite y MariaDB 11.4. También pasaron 134 pruebas pertinentes de facturación, Stripe, Vamo y derechos en SQLite. Se simularon eventos duplicados y fuera de orden, cancelación y fallos de pago.
-- La compilación de Vue y Vite terminó correctamente con `npm run build`.
-- No se dispuso de credenciales autorizadas para ejecutar una contratación real en Stripe Test. La aceptación de extremo a extremo con Core y Stripe Test sigue pendiente. No se usaron credenciales Live.
-
-El contrato de Vamo se inspeccionó en `a4519e11d1816bf4acf6bc6c4786307b7c325b65`. Los cambios de Core y Presto se validaron con bases desechables. Para repetir las suites de Presto, usar `php artisan test` con SQLite y `phpunit.mariadb.xml` únicamente contra una instancia MariaDB aislada y desechable.
-
-Antes de Live quedan pendientes la revisión fiscal y comercial, el aprovisionamiento seguro de credenciales, la validación real con Stripe Test, la configuración de webhooks y reconciliación, la revisión de permisos del portal y la aceptación del procedimiento de Carolina. El contrato Live y el corte productivo requieren una fase autorizada posterior.
+No se ejecutó Stripe Test real porque no había un cliente y credenciales de prueba autorizados configurados. Antes de la aceptación de extremo a extremo se requieren OAuth confidencial dedicado, clave de prueba compartida, catálogo Stripe Test verificado, portal dedicado, URL HTTPS de retorno y webhooks de prueba firmados. No se habilitó Live ni se usaron datos de Carolina. La aceptación técnica completa queda condicionada a esa validación externa.
