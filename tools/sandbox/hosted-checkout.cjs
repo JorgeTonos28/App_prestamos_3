@@ -68,24 +68,29 @@ async function main() {
         if (!button) return stage;
         stage = 22;
         await button.click({ timeout: 15000 });
-        await page.waitForTimeout(12000);
-        for (const frame of page.frames()) {
-            if (/captcha|challenge/i.test(frame.url())) return 23;
-            if (await frame.locator('input:invalid:visible').count()) return 24;
-            const alerts = frame.getByRole('alert');
-            for (let i = 0; i < await alerts.count(); i++) {
-                const alert = alerts.nth(i);
-                if (!await alert.isVisible()) continue;
-                const message = (await alert.innerText()).toLowerCase();
-                if (!message) continue;
-                if (/email|e-mail/.test(message)) return 26;
-                if (/card|cvc|security code|expir/.test(message)) return 27;
-                if (/address|postal|zip|country/.test(message)) return 28;
-                if (/declin|payment|try again/.test(message)) return 29;
-                return 25;
+        const deadline = Date.now() + 45000;
+        let unknownAlert = false;
+        do {
+            await page.waitForTimeout(1000);
+            if (!page.url().startsWith('https://checkout.stripe.com/')) return 0;
+            for (const frame of page.frames()) {
+                if (/captcha|challenge/i.test(frame.url())) return 23;
+                if (await frame.locator('input:invalid:visible').count()) return 24;
+                const alerts = frame.getByRole('alert');
+                for (let i = 0; i < await alerts.count(); i++) {
+                    const alert = alerts.nth(i);
+                    if (!await alert.isVisible()) continue;
+                    const message = (await alert.innerText()).toLowerCase();
+                    if (!message) continue;
+                    if (/email|e-mail/.test(message)) return 26;
+                    if (/card|cvc|security code|expir/.test(message)) return 27;
+                    if (/address|postal|zip|country/.test(message)) return 28;
+                    if (/declin|payment|try again/.test(message)) return 29;
+                    unknownAlert = true;
+                }
             }
-        }
-        return 0;
+        } while (Date.now() < deadline);
+        return unknownAlert ? 25 : 22;
     } catch {
         return stage;
     } finally {
