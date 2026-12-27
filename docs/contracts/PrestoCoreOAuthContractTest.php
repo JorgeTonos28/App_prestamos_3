@@ -24,6 +24,15 @@ class PrestoCoreOAuthContractTest extends TestCase
     private const SECRET = 'synthetic-client-secret-only-for-tests';
     private const PASSWORD = 'synthetic-internal-passphrase';
 
+    protected function beforeRefreshingDatabase(): void
+    {
+        if (!app()->environment('testing') || config('database.default') !== 'sqlite'
+            || config('database.connections.sqlite.database') !== ':memory:'
+            || !empty(config('database.connections.sqlite.url'))) {
+            throw new \RuntimeException('Contract tests require in-memory SQLite.');
+        }
+    }
+
     public function test_browser_switch_and_client_revocation_are_independent(): void
     {
         $key = RSA::createKey(2048);

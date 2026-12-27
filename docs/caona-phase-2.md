@@ -1,5 +1,7 @@
 # Fase 2 · Caona Identity en Presto
 
+La revisión posterior de sesiones, concurrencia y contrato de Core se encuentra en [la auditoría de Fase 2](caona-phase-2-audit.md). Sus resultados complementan la validación inicial de este documento.
+
 ## Alcance y dependencias
 
 La rama de Fase 2 parte de `bcfcb5e60101545cc720729e627bbd1a24a2ada2`, el candidato aceptado de [Fase 1, PR #51](https://github.com/JorgeTonos28/App_prestamos_3/pull/51). El PR de esta fase debe dirigirse a `codex/presto-multitenant-phase-1` mientras #51 siga sin fusionar. [PR #50](https://github.com/JorgeTonos28/App_prestamos_3/pull/50) conserva la especificación de referencia.
