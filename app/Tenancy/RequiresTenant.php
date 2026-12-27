@@ -24,4 +24,13 @@ trait RequiresTenant
             return false;
         }
     }
+
+    protected function canContinueFinancially(): bool
+    {
+        $access = app(\App\Commercial\CommercialAccess::class);
+        if ($access->legacy()) return true;
+        $id = app(TenantContext::class)->id();
+        if (!$id) return false;
+        return in_array($access->decision($id), ['active','grace','suspended'], true);
+    }
 }

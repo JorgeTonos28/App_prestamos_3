@@ -20,7 +20,7 @@ class RunDailyLoanAccruals extends Command
     public function handle(LegalStatusService $legalStatusService, PaymentService $paymentService): int
     {
         if (!$this->hasRequiredTenant()) return self::FAILURE;
-        if (!$this->canWriteCommercially()) return self::SUCCESS;
+        if (!$this->canContinueFinancially()) return self::SUCCESS;
         $asOf = Carbon::now()->startOfDay();
 
         $this->info("Running daily loan consistency checks as of {$asOf->toDateString()}...");
@@ -33,9 +33,13 @@ class RunDailyLoanAccruals extends Command
             ->chunkById(200, function ($loans) use ($asOf, $legalStatusService, $paymentService, &$processed) {
                 foreach ($loans as $loan) {
                     try {
-                        $paymentService->postAccrualsThroughDueDates($loan->fresh(), $asOf);
-                        $legalStatusService->moveToLegalIfNeeded($loan->fresh(), $asOf);
-                        $legalStatusService->ensureLegalEntryFeeExists($loan->fresh(), $asOf);
+                        app(\App\Commercial\CommercialAccess::class)->runInternal(
+                            app(\App\Tenancy\TenantContext::class)->requireId(), 'continuity',
+                            function () use ($paymentService, $legalStatusService, $loan, $asOf) {
+                                $paymentService->postAccrualsThroughDueDates($loan->fresh(), $asOf);
+                                $legalStatusService->moveToLegalIfNeeded($loan->fresh(), $asOf);
+                                $legalStatusService->ensureLegalEntryFeeExists($loan->fresh(), $asOf);
+                            });
 
                         $processed++;
                     } catch (\Throwable $e) {

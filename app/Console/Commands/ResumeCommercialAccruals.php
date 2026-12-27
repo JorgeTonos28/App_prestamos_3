@@ -20,7 +20,7 @@ class ResumeCommercialAccruals extends Command
         $failed = false;
         TenantCommercialAccount::where('environment', 'sandbox')->whereNotNull('core_account_id')->eachById(function ($account) use ($access, $recovery, &$failed) {
             try {
-                $access->assertWritable($account->tenant_id);
+                if ($access->decision($account->tenant_id) !== 'reactivating') return;
                 $recovery->resume($account->tenant_id);
             } catch (CommercialWriteDenied) {
                 // A suspended or unverified portfolio waits for a later pass.

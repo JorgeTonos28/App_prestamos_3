@@ -30,7 +30,7 @@ class DeliverTenantEmail implements ShouldQueue
 
         $context->run($this->tenantId, function () use ($calculator) {
             try {
-                app(\App\Commercial\CommercialAccess::class)->assertWritable($this->tenantId);
+                app(\App\Commercial\CommercialAccess::class)->assertMessaging($this->tenantId);
             } catch (\App\Commercial\CommercialWriteDenied) {
                 return;
             }
@@ -41,7 +41,7 @@ class DeliverTenantEmail implements ShouldQueue
                 $arrears = $calculator->calculate($loan);
                 if (($arrears['amount'] ?? 0) > 0) {
                     try {
-                        app(\App\Commercial\CommercialAccess::class)->assertWritable($this->tenantId);
+                        app(\App\Commercial\CommercialAccess::class)->assertMessaging($this->tenantId);
                     } catch (\App\Commercial\CommercialWriteDenied) { return; }
                     Mail::to($loan->client->email)->sendNow(new OverdueLoanMail($loan, $arrears));
                 }
@@ -70,7 +70,7 @@ class DeliverTenantEmail implements ShouldQueue
                 }
             }
             try {
-                app(\App\Commercial\CommercialAccess::class)->assertWritable($this->tenantId);
+                app(\App\Commercial\CommercialAccess::class)->assertMessaging($this->tenantId);
             } catch (\App\Commercial\CommercialWriteDenied) { return; }
             Mail::to($email)->sendNow(new AdminLoanStatusSummaryMail($overdue, $legal));
         });

@@ -27,7 +27,7 @@ class SmsDispatchService
         if (!$access->legacy() && (DB::transactionLevel() !== 0 || app(\App\Tenancy\TenantContext::class)->id() !== $tenant)) {
             throw new \App\Commercial\CommercialWriteDenied('tenant_required');
         }
-        $access->assertWritable($tenant);
+        $access->assertMessaging($tenant);
         $profile = $this->provider->messageProfile($message);
         $isTest = (bool) config('services.labsmobile.test_mode', true);
         $creditRate = $isTest ? 0.0 : $this->dominicanCreditRate();
@@ -70,7 +70,7 @@ class SmsDispatchService
         }));
 
         try {
-            $access->assertWritable($tenant);
+            $access->assertMessaging($tenant);
         } catch (\App\Commercial\CommercialWriteDenied $denied) {
             $notification->update(['status' => 'cancelled', 'error_message' => 'Cobertura no vigente al enviar.']);
             throw $denied;

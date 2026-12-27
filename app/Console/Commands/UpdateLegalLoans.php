@@ -28,7 +28,7 @@ class UpdateLegalLoans extends Command
     public function handle(LegalStatusService $legalStatusService): int
     {
         if (!$this->hasRequiredTenant()) return self::FAILURE;
-        if (!$this->canWriteCommercially()) return self::SUCCESS;
+        if (!$this->canContinueFinancially()) return self::SUCCESS;
         $this->info('Evaluating legal status for active loans.');
 
         $eligibleLoans = Loan::where('status', 'active')
@@ -40,7 +40,9 @@ class UpdateLegalLoans extends Command
 
         foreach ($eligibleLoans as $loan) {
             try {
-                if ($legalStatusService->moveToLegalIfNeeded($loan, now())) {
+                if (app(\App\Commercial\CommercialAccess::class)->runInternal(
+                    app(\App\Tenancy\TenantContext::class)->requireId(), 'continuity',
+                    fn () => $legalStatusService->moveToLegalIfNeeded($loan, now()))) {
                     $updated++;
                     $this->info("Loan {$loan->code} moved to legal.");
                 }
