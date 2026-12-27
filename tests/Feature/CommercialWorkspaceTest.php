@@ -32,6 +32,7 @@ class CommercialWorkspaceTest extends TestCase
     private string $commercialState = 'none';
     private ?string $coveredUntil = null;
     private array $tokenResponses = [];
+    private string $checkoutState = 'completed';
 
     protected function setUp(): void
     {
@@ -74,7 +75,7 @@ class CommercialWorkspaceTest extends TestCase
                 'url' => $this->unsafeUrl ? 'https://evil.test/pay' : 'https://checkout.stripe.com/c/pay/synthetic',
             ]]);
             if ($proof['action'] === 'portal') return Http::response(['data' => ['url' => 'https://billing.stripe.com/p/session/synthetic']]);
-            if ($proof['action'] === 'checkout-status') return Http::response(['data' => ['state' => 'completed']]);
+            if ($proof['action'] === 'checkout-status') return Http::response(['data' => ['state' => $this->checkoutState]]);
             if (!isset($this->bindings[$tenant])) return Http::response([], 409);
             return Http::response(['data' => $this->bindings[$tenant] + ['tenant' => $tenant,
                 'owner' => $proof['owner'], 'revision' => $proof['revision'], 'environment' => 'sandbox',
@@ -229,5 +230,23 @@ class CommercialWorkspaceTest extends TestCase
         $this->assertSame('synthetic', $identity->exchange('code', 'verifier')['token']);
         $this->expectException(\App\Identity\IdentityFailure::class);
         $identity->exchange('code', 'verifier');
+    }
+
+    public function test_abandoned_checkout_can_be_replaced_only_after_core_confirms_expiry(): void
+    {
+        $tenant = $this->tenant($this->owner);
+        $this->signIn($this->owner, $tenant);
+        $this->post(route('commercial.bind'), [], $this->headers($tenant))->assertRedirect();
+        $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))->assertRedirect();
+        $first = CommercialCheckoutAttempt::sole();
+        $this->checkoutState = 'uncertain';
+        $this->get(route('commercial.index'))->assertOk();
+        $this->post(route('commercial.checkout'), ['offer_id' => (string) Str::ulid()], $this->headers($tenant))->assertRedirect();
+        $this->assertDatabaseCount('commercial_checkout_attempts', 1);
+        $this->checkoutState = 'expired';
+        $this->get(route('commercial.index'))->assertOk();
+        $this->assertSame('expired', $first->fresh()->state);
+        $this->post(route('commercial.checkout'), ['offer_id' => $this->offer], $this->headers($tenant))->assertRedirect();
+        $this->assertDatabaseCount('commercial_checkout_attempts', 2);
     }
 }
