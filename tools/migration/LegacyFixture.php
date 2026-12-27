@@ -34,6 +34,8 @@ final class LegacyFixture
                 'fees_accrued' => self::money($fees), 'balance_total' => self::money($principal + $interest + $fees),
                 'last_accrual_date' => '2025-03-14', 'next_due_date' => '2025-04-01',
                 'legal_status' => in_array($id, [102, 103], true), 'legal_entered_at' => in_array($id, [102, 103], true) ? '2025-03-01' : null,
+                'legal_fee_amount' => $id === 102 ? '15.00' : ($id === 103 ? '10.00' : '0.00'),
+                'enable_late_fees' => $id === 103, 'late_fee_daily_amount' => $id === 103 ? '10.00' : null,
                 'is_archived' => $id === 104, 'archived_at' => $id === 104 ? $date : null,
                 'cancellation_date' => $id === 104 ? '2025-03-15' : null,
                 'created_at' => $date, 'updated_at' => $date]);
@@ -58,10 +60,18 @@ final class LegacyFixture
             [105,'disbursement',30000,0,0,null], [105,'adjustment',500,0,0,null],
         ];
         foreach ($entries as $i => [$loan, $type, $principal, $interest, $fees, $payment]) {
+            $meta = match ($type) {
+                'interest_accrual' => ['days' => 30, 'from' => '2025-02-08', 'to' => '2025-03-10', 'accrual_context' => 'cutoff'],
+                'fee_accrual' => ['late_fee_days' => 2, 'late_fee_total_days' => 2, 'daily_amount' => 10,
+                    'as_of' => '2025-03-10', 'late_fee_date' => '2025-03-10', 'first_unpaid_due_date' => '2025-03-01'],
+                'legal_fee' => ['reason' => 'legal_entry', 'auto_created' => true],
+                default => null,
+            };
             DB::table('loan_ledger_entries')->insert(['id' => 501 + $i, 'loan_id' => $loan, 'type' => $type,
                 'occurred_at' => '2025-03-10 09:00:00', 'amount' => self::money($principal + $interest + $fees),
                 'principal_delta' => self::money($principal), 'interest_delta' => self::money($interest),
-                'fees_delta' => self::money($fees), 'payment_id' => $payment, 'created_at' => $date, 'updated_at' => $date]);
+                'fees_delta' => self::money($fees), 'payment_id' => $payment,
+                'meta' => $meta ? json_encode($meta, JSON_THROW_ON_ERROR) : null, 'created_at' => $date, 'updated_at' => $date]);
         }
         DB::table('loan_ledger_entries')->where('id', 512)->update(['triggered_by_payment_id' => 203]);
         DB::table('loan_refinances')->insert(['id' => 601, 'client_id' => 11, 'old_loan_id' => 101,
