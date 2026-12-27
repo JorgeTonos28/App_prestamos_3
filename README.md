@@ -1,6 +1,11 @@
 # Sistema de Gestión de Préstamos (Laravel + Inertia)
 
-Aplicación web para administrar microcréditos/préstamos informales, orientada a un flujo de operación de **prestamista único**. El diseño funcional gira alrededor de un **ledger por préstamo** para asegurar trazabilidad total de desembolsos, intereses, pagos, moras, gastos legales y ajustes.
+## Adopción de Caona Labs
+
+La implementación de desarrollo admite carteras aisladas y el acceso mediante Caona Identity. La identidad federada está desactivada por defecto hasta configurar un cliente dedicado de Core. Consulta [Fase 2](docs/caona-phase-2.md) para el contrato, la configuración, las invitaciones y la vinculación del usuario histórico. La integración comercial queda para una fase posterior.
+
+
+Aplicación web para administrar microcréditos/préstamos informales, orientada a la operación de **carteras independientes**. El diseño funcional gira alrededor de un **ledger por préstamo** para asegurar trazabilidad total de desembolsos, intereses, pagos, moras, gastos legales y ajustes.
 
 > ⚠️ **Regla crítica del dominio:** los saldos de préstamos se derivan del ledger. No deben alterarse manualmente en la tabla `loans` sin registrar su impacto contable correspondiente.
 
