@@ -27,6 +27,40 @@ class WorkspaceCommercialService
         return TenantCommercialAccount::where('tenant_id', $tenant->id)->where('environment', 'sandbox')->first();
     }
 
+    // Read-only service credential. No owner token is stored or reused by workers.
+    public function refreshOperationalProjection(Tenant $tenant): void
+    {
+        $account = $this->current($tenant);
+        if (!$account || !$account->core_account_id || $this->pending($account)) return;
+        $owner = User::find($account->owner_user_id);
+        if (!$owner || !$owner->isFederated() || !$this->isOwner($tenant, $owner->id)) return;
+        try {
+            $data = app(CommercialStatusClient::class)->status($tenant->public_id);
+            DB::transaction(function () use ($tenant, $account, $owner, $data) {
+                $locked = $this->lockOwnerRow($tenant);
+                $current = $this->current($locked);
+                if (!$current || $current->owner_revision !== $account->owner_revision
+                    || $current->owner_user_id !== $owner->id || $this->pending($current)
+                    || !$this->isOwner($locked, $owner->id) || $locked->status !== 'active') return;
+                if ($current->verified_at && is_string($data['verified_at'] ?? null)
+                    && CarbonImmutable::parse($data['verified_at'])->isBefore($current->verified_at)) return;
+                $this->project($current, $locked, $owner, $data);
+            }, 3);
+        } catch (CommercialFailure|\Carbon\Exceptions\InvalidFormatException $failure) {
+            DB::transaction(function () use ($tenant, $account, $failure) {
+                $this->lockOwnerRow($tenant);
+                $current = $this->current($tenant);
+                if (!$current || $current->owner_revision !== $account->owner_revision || $this->pending($current)) return;
+                // A transport failure cannot erase a previously observed security block.
+                $state = $current->state === 'blocked' ? 'blocked'
+                    : ($failure instanceof CommercialFailure && $failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending');
+                $current->update(['state' => $state, 'covered_until' => null, 'valid_until' => null,
+                    'accrual_suspended_at' => $current->accrual_suspended_at ?? now(),
+                    'accrual_resume_requested_at' => null, 'accrual_resume_cursor' => 0]);
+            }, 3);
+        }
+    }
+
     public function claim(Tenant $tenant, User $actor): TenantCommercialAccount
     {
         return DB::transaction(function () use ($tenant, $actor) {
@@ -176,8 +210,11 @@ class WorkspaceCommercialService
                 if (in_array($action, ['bind', 'status'], true)) $this->project($account, $tenant, $actor, $data);
                 return $data;
             } catch (CommercialFailure $failure) {
-                $account->update(['state' => $failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending',
-                    'covered_until' => null, 'valid_until' => null, 'last_error' => $failure->reason]);
+                $account->update(['state' => $account->state === 'blocked' ? 'blocked'
+                        : ($failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending'),
+                    'covered_until' => null, 'valid_until' => null, 'last_error' => $failure->reason,
+                    'accrual_suspended_at' => $account->accrual_suspended_at ?? now(),
+                    'accrual_resume_requested_at' => null, 'accrual_resume_cursor' => 0]);
                 $this->audit->record('core.request_failed', $tenant->id, $actor->id, ['reason' => $failure->reason]);
                 // Commit the invalidation before propagating the safe error.
                 return ['_failure' => $failure->reason];
@@ -291,15 +328,24 @@ class WorkspaceCommercialService
             if (!$covered || !$covered->isAfter(now())) throw new CommercialFailure('invalid_core_response');
             if ($covered->isBefore($until)) $until = $covered;
         }
+        $maximum = min($verified->addSeconds(30), CarbonImmutable::now()->addSeconds(30));
+        if ($until->isAfter($maximum)) $until = $maximum;
         if ($account->core_owner_revision !== $account->owner_revision) {
             // Core has confirmed the new owner and checked outstanding hosted operations.
             CommercialCheckoutAttempt::where('commercial_account_id', $account->id)
                 ->where('owner_revision', '<', $account->owner_revision)->whereIn('state', self::OPEN)
                 ->update(['state' => 'expired']);
         }
+        $positive = in_array($data['state'], ['active', 'canceling', 'manual'], true);
+        $suspended = $account->accrual_suspended_at;
+        if (!$positive && $account->verified_at) $suspended ??= now();
+        if ($positive && $account->covered_until && !$account->covered_until->isFuture()) $suspended ??= now();
+        $resume = $positive && $suspended && !$account->accrual_resume_requested_at;
         $account->update(['core_account_id' => $data['account_id'], 'core_organization_id' => $data['organization_id'],
             'core_owner_revision' => $account->owner_revision,
             'state' => $data['state'], 'covered_until' => in_array($data['state'], ['active', 'canceling', 'manual'], true) ? $covered : null, 'verified_at' => $verified,
-            'valid_until' => $until, 'last_error' => null]);
+            'valid_until' => $until, 'last_error' => null, 'accrual_suspended_at' => $suspended,
+            'accrual_resume_requested_at' => !$positive ? null : ($resume ? now() : $account->accrual_resume_requested_at),
+            'accrual_resume_cursor' => !$positive || $resume ? 0 : $account->accrual_resume_cursor]);
     }
 }

@@ -12,6 +12,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(\App\Tenancy\TenantContext::class);
+        $this->app->scoped(\App\Commercial\CommercialAccess::class);
         //
     }
 
