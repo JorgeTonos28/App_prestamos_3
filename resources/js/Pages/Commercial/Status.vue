@@ -1,7 +1,14 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
+import { ref } from 'vue'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
-defineProps({ mode: String, coveredUntil: String, graceUntil: String, cutoff: String, reconciliationPending: Boolean })
+defineProps({ mode: String, coveredUntil: String, graceUntil: String, cutoff: String,
+  reconciliationPending: Boolean, canRequestRecovery: Boolean, recoveryRequests: Array })
+const recoveryReference = ref('')
+const recoveryPurpose = ref('portability')
+const requestRecovery = () => router.post(route('portfolio.recovery.request'), {
+  reference: recoveryReference.value, purpose: recoveryPurpose.value
+})
 const labels = {
   active: 'Activa', grace: 'Período de gracia', suspended: 'Suspendida', archived: 'Archivada',
   reactivating: 'Reactivación en proceso', sync_pending: 'Sincronización pendiente',
@@ -26,8 +33,8 @@ const date = value => value ? new Date(value).toLocaleString('es') : ''
       <p role="status">{{ descriptions[mode] }}</p>
       <p v-if="coveredUntil">Cobertura confirmada hasta {{ date(coveredUntil) }}</p>
       <p v-if="graceUntil">Fin de la gracia · {{ date(graceUntil) }}</p>
-      <p v-if="cutoff && ['suspended','archived','reactivating'].includes(mode)">Corte histórico · {{ date(cutoff) }}</p>
-      <div v-if="['suspended','archived','reactivating'].includes(mode)" class="flex flex-wrap gap-4">
+      <p v-if="cutoff">Corte histórico · {{ date(cutoff) }}</p>
+      <div v-if="cutoff && ['suspended','archived','reactivating','core_unavailable','sync_pending'].includes(mode)" class="flex flex-wrap gap-4">
         <Link :href="route('history.index', { kind: 'clients' })" class="underline">Clientes históricos</Link>
         <Link :href="route('history.index', { kind: 'loans' })" class="underline">Préstamos históricos</Link>
       </div>
@@ -39,7 +46,25 @@ const date = value => value ? new Date(value).toLocaleString('es') : ''
         <Link :href="route('portfolio.status')" class="underline">Actualizar estado</Link>
         <Link v-if="mode === 'active' || mode === 'grace'" :href="route('dashboard')" class="underline">Ir al dashboard</Link>
       </div>
-      <p class="text-sm text-surface-600">Para soporte o una recuperación integral de datos, contacta a la administración de Presto.</p>
+      <section v-if="canRequestRecovery" class="space-y-2 border-t pt-4">
+        <h2 class="font-semibold">Recuperación integral de datos</h2>
+        <p>La administración revisará la solicitud antes de habilitar una descarga de un solo uso.</p>
+        <form v-if="!recoveryRequests?.length" class="flex flex-wrap gap-2" @submit.prevent="requestRecovery">
+          <input v-model="recoveryReference" required pattern="[A-Za-z0-9._-]{3,120}" placeholder="Referencia del caso" class="rounded border px-2">
+          <select v-model="recoveryPurpose" class="rounded border px-2">
+            <option value="portability">Portabilidad</option>
+            <option value="termination">Terminación</option>
+            <option value="support">Soporte</option>
+          </select>
+          <button class="rounded border px-3">Solicitar</button>
+        </form>
+        <div v-for="item in recoveryRequests" :key="item.id">
+          <span>{{ item.state === 'approved' ? 'Aprobada' : 'Pendiente de revisión' }} · vence {{ date(item.expires_at) }}</span>
+          <button v-if="item.state === 'approved'" class="ml-2 rounded border px-3"
+            @click="router.post(route('portfolio.recovery.download', item.id))">Descargar una vez</button>
+        </div>
+      </section>
+      <p class="text-sm text-surface-600">Para soporte adicional, contacta a la administración de Presto.</p>
     </section>
   </AuthenticatedLayout>
 </template>
