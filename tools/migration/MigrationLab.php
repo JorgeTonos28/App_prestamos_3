@@ -47,16 +47,18 @@ final class MigrationLab
         foreach (self::TABLES as $table) {
             $columns = [];
             foreach (Schema::getColumns($table) as $column) {
-                $columns[] = ['name' => $column['name'], 'type' => $column['type_name'], 'nullable' => $column['nullable']];
+                $columns[] = ['name' => $column['name'], 'type' => $column['type_name'],
+                    'definition' => $column['type'], 'nullable' => $column['nullable']];
             }
             $indexes = array_map(fn ($i) => ['columns' => $i['columns'], 'unique' => $i['unique'], 'primary' => $i['primary']], Schema::getIndexes($table));
             $foreign = array_map(fn ($f) => ['columns' => $f['columns'], 'table' => $f['foreign_table'],
-                'references' => $f['foreign_columns'], 'delete' => $f['on_delete']], Schema::getForeignKeys($table));
+                'references' => $f['foreign_columns'], 'delete' => $f['on_delete'], 'update' => $f['on_update']], Schema::getForeignKeys($table));
             $result[$table] = ['columns' => $columns, 'indexes' => $indexes, 'foreign_keys' => $foreign];
         }
         $catalog = array_column(Schema::getTables(), 'name');
         sort($catalog);
-        return ['database_tables' => $catalog, 'domain_tables' => $result];
+        $migrations = DB::table('migrations')->orderBy('batch')->orderBy('migration')->pluck('migration')->all();
+        return ['database_tables' => $catalog, 'migrations' => $migrations, 'domain_tables' => $result];
     }
 
     public function seed(): array
