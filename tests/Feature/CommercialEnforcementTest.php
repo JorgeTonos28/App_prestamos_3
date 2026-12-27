@@ -404,7 +404,11 @@ class CommercialEnforcementTest extends TestCase
         $headers = ['X-Presto-Tenant' => $tenant->public_id];
         $this->postJson(route('portfolio.recovery.download', $request->id), [], $headers)->assertForbidden();
         $role->update(['active' => true]);
-        $account->update(['state' => 'blocked']);
+        Carbon::setTestNow(now()->addSeconds(31));
+        unset($this->remote[$tenant->public_id]);
+        $this->postJson(route('portfolio.recovery.download', $request->id), [], $headers)->assertForbidden();
+        $this->assertSame('core_unavailable', $account->fresh()->state);
+        $this->project($tenant, $owner, $account, 'blocked');
         $this->postJson(route('portfolio.recovery.download', $request->id), [], $headers)->assertForbidden();
         $this->assertSame('approved', $request->fresh()->state);
     }
