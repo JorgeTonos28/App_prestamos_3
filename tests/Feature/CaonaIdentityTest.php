@@ -126,6 +126,20 @@ class CaonaIdentityTest extends TestCase
         $legacy = User::factory()->create(['email' => 'legacy@example.test', 'password' => Hash::make('legacy-password')]);
         $tenant = \App\Models\Tenant::create(['name' => 'Legacy portfolio']);
         $tenant->memberships()->create(['user_id' => $legacy->id, 'role' => 'owner', 'status' => 'active']);
+        app(\App\Tenancy\TenantContext::class)->run($tenant->id, function () {
+            $client = \App\Models\Client::factory()->create();
+            $loan = \App\Models\Loan::factory()->create(['client_id' => $client->id,
+                'principal_initial' => '12345.67', 'balance_total' => '12345.67']);
+            $payment = \App\Models\Payment::create(['loan_id' => $loan->id, 'client_id' => $client->id,
+                'paid_at' => '2026-01-10 00:00:00', 'amount' => '12.34', 'method' => 'cash',
+                'applied_principal' => '12.34', 'applied_interest' => 0, 'applied_fees' => 0]);
+            $loan->ledgerEntries()->create(['payment_id' => $payment->id, 'type' => 'payment',
+                'occurred_at' => '2026-01-10 00:00:00', 'amount' => '12.34', 'principal_delta' => '-12.34',
+                'interest_delta' => 0, 'fees_delta' => 0, 'balance_after' => '12333.33']);
+        });
+        $snapshot = fn () => collect(['clients', 'loans', 'payments', 'loan_ledger_entries', 'tenant_memberships'])
+            ->mapWithKeys(fn ($table) => [$table => \Illuminate\Support\Facades\DB::table($table)->orderBy('id')->get()->all()])->all();
+        $before = $snapshot();
         $this->finishCallback($this->begin())->assertRedirect(route('identity.complete'));
         $this->post(route('identity.link'), ['email' => 'legacy@example.test', 'password' => 'wrong', 'confirm' => true])
             ->assertSessionHasErrors('email');
@@ -138,6 +152,7 @@ class CaonaIdentityTest extends TestCase
         $this->assertDatabaseHas('tenant_memberships', ['tenant_id' => $tenant->id, 'user_id' => $legacy->id, 'role' => 'owner']);
         $this->assertDatabaseHas('identity_audit_events', ['event' => 'identity.linked', 'actor_user_id' => $legacy->id]);
         $this->assertDatabaseCount('users', 1);
+        $this->assertEquals($before, $snapshot());
     }
 
     public function test_matching_email_never_links_and_new_account_is_explicit(): void
