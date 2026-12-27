@@ -33,6 +33,7 @@ class SendOverdueEmails extends Command
     public function handle(ArrearsCalculator $calculator)
     {
         if (!$this->hasRequiredTenant()) return self::FAILURE;
+        if (!$this->canWriteCommercially()) return self::SUCCESS;
         $this->info('Starting overdue email check...');
 
         $activeLoans = Loan::where('status', 'active')

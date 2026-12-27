@@ -29,12 +29,20 @@ class DeliverTenantEmail implements ShouldQueue
         if (!config('tenancy.enabled') || !Tenant::whereKey($this->tenantId)->where('status', 'active')->exists()) return;
 
         $context->run($this->tenantId, function () use ($calculator) {
+            try {
+                app(\App\Commercial\CommercialAccess::class)->assertWritable($this->tenantId);
+            } catch (\App\Commercial\CommercialWriteDenied) {
+                return;
+            }
             if ($this->kind === 'overdue') {
                 $loan = Loan::with(['client', 'ledgerEntries'])->where('status', 'active')
                     ->where('is_archived', false)->find($this->loanId);
                 if (!$loan?->client?->email) return;
                 $arrears = $calculator->calculate($loan);
                 if (($arrears['amount'] ?? 0) > 0) {
+                    try {
+                        app(\App\Commercial\CommercialAccess::class)->assertWritable($this->tenantId);
+                    } catch (\App\Commercial\CommercialWriteDenied) { return; }
                     Mail::to($loan->client->email)->sendNow(new OverdueLoanMail($loan, $arrears));
                 }
                 return;
@@ -61,6 +69,9 @@ class DeliverTenantEmail implements ShouldQueue
                         'balance' => (float) $loan->balance_total];
                 }
             }
+            try {
+                app(\App\Commercial\CommercialAccess::class)->assertWritable($this->tenantId);
+            } catch (\App\Commercial\CommercialWriteDenied) { return; }
             Mail::to($email)->sendNow(new AdminLoanStatusSummaryMail($overdue, $legal));
         });
     }

@@ -23,6 +23,7 @@ class SendOverdueSms extends Command
     public function handle(ArrearsCalculator $calculator, SmsDispatchService $dispatcher): int
     {
         if (!$this->hasRequiredTenant()) return self::FAILURE;
+        if (!$this->canWriteCommercially()) return self::SUCCESS;
         if (! config('services.labsmobile.enabled', false)) {
             $this->warn('LabsMobile SMS is disabled. Set LABSMOBILE_ENABLED=true to enable this command.');
 

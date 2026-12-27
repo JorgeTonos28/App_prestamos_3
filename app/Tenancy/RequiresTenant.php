@@ -9,4 +9,19 @@ trait RequiresTenant
         $this->error('A validated tenant context is required. Use tenants:run for scheduled tasks.');
         return false;
     }
+
+    protected function canWriteCommercially(): bool
+    {
+        $access = app(\App\Commercial\CommercialAccess::class);
+        if ($access->legacy()) return true;
+        $id = app(TenantContext::class)->id();
+        if (!$id) return false;
+        try {
+            $access->assertWritable($id);
+            return true;
+        } catch (\App\Commercial\CommercialWriteDenied) {
+            $this->info('Tarea omitida por el estado comercial de la cartera.');
+            return false;
+        }
+    }
 }

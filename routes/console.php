@@ -21,3 +21,4 @@ Schedule::command('tenants:run loans:daily-accrual')->dailyAt('01:00')->withoutO
 
 Schedule::command('invitations:expire')->hourly()->withoutOverlapping();
 Schedule::command('identity:prune-session-revocations')->hourly()->withoutOverlapping();
+Schedule::command('commercial:resume-accruals')->everyMinute()->withoutOverlapping();

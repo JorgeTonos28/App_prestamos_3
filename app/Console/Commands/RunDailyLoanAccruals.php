@@ -20,6 +20,7 @@ class RunDailyLoanAccruals extends Command
     public function handle(LegalStatusService $legalStatusService, PaymentService $paymentService): int
     {
         if (!$this->hasRequiredTenant()) return self::FAILURE;
+        if (!$this->canWriteCommercially()) return self::SUCCESS;
         $asOf = Carbon::now()->startOfDay();
 
         $this->info("Running daily loan consistency checks as of {$asOf->toDateString()}...");

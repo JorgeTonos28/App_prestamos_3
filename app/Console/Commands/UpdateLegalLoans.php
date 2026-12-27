@@ -28,6 +28,7 @@ class UpdateLegalLoans extends Command
     public function handle(LegalStatusService $legalStatusService): int
     {
         if (!$this->hasRequiredTenant()) return self::FAILURE;
+        if (!$this->canWriteCommercially()) return self::SUCCESS;
         $this->info('Evaluating legal status for active loans.');
 
         $eligibleLoans = Loan::where('status', 'active')

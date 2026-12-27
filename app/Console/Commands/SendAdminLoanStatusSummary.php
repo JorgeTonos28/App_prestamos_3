@@ -31,6 +31,7 @@ class SendAdminLoanStatusSummary extends Command
     public function handle(ArrearsCalculator $calculator): int
     {
         if (!$this->hasRequiredTenant()) return self::FAILURE;
+        if (!$this->canWriteCommercially()) return self::SUCCESS;
         if (config('tenancy.enabled')) {
             \App\Jobs\DeliverTenantEmail::dispatch(app(\App\Tenancy\TenantContext::class)->requireId(), 'summary')->afterCommit();
             return Command::SUCCESS;

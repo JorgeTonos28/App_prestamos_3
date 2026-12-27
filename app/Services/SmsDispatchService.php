@@ -22,6 +22,12 @@ class SmsDispatchService
         string $source = 'manual',
         ?User $sentBy = null,
     ): SmsNotification {
+        $access = app(\App\Commercial\CommercialAccess::class);
+        $tenant = (int) $client->tenant_id;
+        if (!$access->legacy() && (DB::transactionLevel() !== 0 || app(\App\Tenancy\TenantContext::class)->id() !== $tenant)) {
+            throw new \App\Commercial\CommercialWriteDenied('tenant_required');
+        }
+        $access->assertWritable($tenant);
         $profile = $this->provider->messageProfile($message);
         $isTest = (bool) config('services.labsmobile.test_mode', true);
         $creditRate = $isTest ? 0.0 : $this->dominicanCreditRate();
@@ -30,7 +36,7 @@ class SmsDispatchService
         $estimatedCost = round($creditsUsed * $costPerCreditDop, 4);
         $ackRequested = $this->provider->deliveryAckUrl() !== null;
 
-        $notification = DB::transaction(function () use ($client, $loan, $message, $source, $sentBy, $profile, $creditsUsed, $estimatedCost, $ackRequested) {
+        $notification = $access->run($tenant, fn () => DB::transaction(function () use ($client, $loan, $message, $source, $sentBy, $profile, $creditsUsed, $estimatedCost, $ackRequested) {
             Client::query()->whereKey($client->id)->lockForUpdate()->firstOrFail();
             if ($source === 'overdue' && SmsNotification::where('client_id', $client->id)
                 ->where('provider', 'labsmobile')->where('source', 'overdue')
@@ -61,8 +67,14 @@ class SmsDispatchService
                 'cost_currency' => 'DOP',
                 'ack_requested' => $ackRequested,
             ]);
-        });
+        }));
 
+        try {
+            $access->assertWritable($tenant);
+        } catch (\App\Commercial\CommercialWriteDenied $denied) {
+            $notification->update(['status' => 'cancelled', 'error_message' => 'Cobertura no vigente al enviar.']);
+            throw $denied;
+        }
         try {
             $result = $this->provider->send($client->phone, $message, [
                 'label' => 'app-presto:'.$source,
