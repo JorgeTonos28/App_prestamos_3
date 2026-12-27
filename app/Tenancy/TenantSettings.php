@@ -30,6 +30,11 @@ class TenantSettings
         'legal_fee_default_amount', 'legal_entry_fee_default', 'legal_days_overdue_threshold', 'disable_payment_deletion',
     ];
 
+    public static function permits(string $key): bool
+    {
+        return in_array($key, self::KEYS, true);
+    }
+
     public static function sharedValues(): array
     {
         if (!config('tenancy.enabled')) return self::publicValues();
