@@ -1,23 +1,33 @@
-# Fase 4 · Inventario previo de escritores
+# Fase 4 · Inventario de escritores
 
-Base aprobada `ebdab58f782f086654df4bad4105c475c3402589`. Inventario realizado antes de modificar código. Las referencias corresponden al código de Presto de Fase 3.
+Base de desarrollo de Presto #53. Este inventario incluye entradas HTTP, servicios, tareas y excepciones técnicas. Las consultas masivas y SQL directo no disparan eventos Eloquent. Toda nueva vía de escritura requiere revisión explícita.
 
-| Entrada | Escritores y efectos | Control previsto |
+| Entrada | Efecto | Control |
 | --- | --- | --- |
-| `clients.store/update/status/destroy` | `ClientController` crea, modifica y elimina clientes. | Autorización local y comercial en la transacción HTTP. |
-| `loans.store` | `LoanController::store` escribe préstamos, desembolsos, consolidaciones y ledger. Invoca motores de intereses, pagos y estado legal. | Transacción comercial exterior y controles de servicios. |
-| `loans.cancel/archive/adjustments/legal-fees` | `LoanController` modifica estado, ajustes y asientos, incluido un update masivo al archivar. | Control comercial para toda la operación, incluido el lote. |
-| `loans.payments.store/destroy` | `PaymentController` y `PaymentService` registran, revierten y reaplican pagos, purgan y recalculan asientos derivados. | Control al iniciar y antes de confirmar. Proteger los métodos de dominio reutilizables. |
-| Consolidación y refinanciación | `LoanController::store` y `RefinanceService::refinance` mueven estados y asientos de origen y destino. | Mismo tenant, transacción y control de escritura. |
-| Interés y mora | `InterestEngine::accrueUpTo`, `LateFeeService::checkAndAccrueLateFees`, `PaymentService::postAccrualsThroughDueDates` y `recalculateLedgerBalances`. | Control en los métodos que escriben y bloqueo de préstamo durante el devengo. Las funciones calculate son de lectura. |
-| Legal | `LegalStatusService::moveToLegalIfNeeded/ensureLegalEntryFeeExists/recalculateLegalEntry` modifica estado y cargos. | Control comercial, transacción y revisión de duplicados bajo bloqueo. |
-| Configuración | `SettingsController::update` guarda parámetros financieros, mensajería y archivos. | Control comercial de la mutación completa. |
-| Cron y comandos | `routes/console.php`, `RunTenantTask`, `RunDailyLoanAccruals`, `UpdateLegalLoans`, `SendOverdueEmails`, `SendOverdueSms`, `SendAdminLoanStatusSummary`. | Verificar cada cartera en ejecución. Saltar las suspendidas sin modificar cortes ni enviar mensajes. |
-| Mensajería | `SmsController`, `SmsDispatchService::send`, `DeliverTenantEmail` y el envío de correo legado de los comandos. `labsmobile:send-test` es una prueba de proveedor no acotada. | Revalidar al ejecutar y antes del envío. Mantener la prueba de proveedor fuera del modo multicar­tera. No reproducir mensajes atrasados. |
-| Callback SMS | `LabsMobileWebhookController` actualiza únicamente el comprobante de entrega después de autenticar al proveedor y resolver el tenant. | Permitir evidencia técnica de un envío ya efectuado. Nunca iniciar envíos ni modificar finanzas. |
-| Lecturas y exportaciones | `DashboardController`, `ClientController::show`, `LoanController::show/legalIndex/legalSummary/downloadLegalContract` calculan vistas y documentos; consultas agregadas con DB::raw. | Conservar lectura y exportación con identidad y rol vigentes. Verificar que no escriban. |
-| Administración técnica | `tenants:backfill-legacy`, `tenants:stage-assets`, migraciones, identidad, membresías, operadores y auditoría comercial. | Contratos administrativos propios, fuera de la política financiera. No conceden acceso a finanzas. Restringir operaciones de datos financieros a procedimientos explícitos. |
+| `clients.store/update/status/destroy` · ClientController | Clientes y eliminación lógica | Capacidad local, transacción comercial y guardia del modelo |
+| `loans.store` · LoanController | Préstamos, desembolsos y consolidación | Capacidad, transacción por cartera y relaciones validadas |
+| `loans.cancel/archive` · LoanController | Estado y asientos, actualización masiva al archivar | Transacción comercial exterior y nueva comprobación antes de confirmar |
+| `loans.payments.store/destroy` · PaymentController y PaymentService | Registro, reversión y reaplicación de pagos y ledger | Permiso específico y bloqueo de préstamo dentro de la transacción |
+| `loans.adjustments.open/close` · LoanController | Ajustes y asientos | Capacidad de ajustes, guardia comercial |
+| `loans.legal-fees.store` · LoanController | Cargos legales | Capacidad específica y transacción comercial |
+| RefinanceService y consolidación | Préstamos de origen y destino, relaciones y asientos | Contexto único de cartera y transacción del escritor |
+| InterestEngine, LateFeeService, PaymentService | Devengos y saldos derivados | Operación financiera autorizada con bloqueo de préstamo |
+| LegalStatusService | Estado y cargos legales internos | Capacidad de continuidad o recuperación, sin acciones externas |
+| `settings.update` · SettingsController | Configuración funcional, plantillas y archivos | Permiso de configuración y transacción comercial. Tarifas y credenciales de plataforma fuera del alcance de la cartera |
+| `sms.send` · SmsDispatchService | Registro y entrega externa | Revisión de cartera y conciliación antes del envío. La respuesta ambigua no se reintenta automáticamente |
+| `tenants:run loans:daily-accrual` | Interés, mora y estado legal | Lista cerrada de tareas, contexto explícito, continuidad solo en activa, gracia o suspensión dentro de plazo |
+| `tenants:run loans:update-legal-status` | Estado legal interno | Misma capacidad de continuidad y bloqueos por préstamo |
+| `tenants:run loans:send-overdue-emails` y `send-admin-status-summary` | Encolado de correos | Job con cartera, verificación antes de enviar y descarte de trabajos anteriores a la recuperación |
+| `tenants:run loans:send-overdue-sms` | SMS de cobranza | Verificación comercial y conciliación antes del envío |
+| `commercial:resume-accruals` | Recuperación financiera por lotes | Solicitud durable, cursor y verificación vigente en cada transacción |
+| `webhooks.labsmobile.delivery` | Resultado de entrega ya realizada | Token del proveedor, referencia única, contexto de la notificación, bloqueo e idempotencia. Sin nuevos envíos |
+| `tenants.members.update` e invitaciones | Permisos y membresías | Propietario vigente. Durante suspensión solo revocaciones, sin ampliaciones |
+| `portfolio.reconciliation.confirm` | Confirmación de hechos externos | Propietario activo y cobertura vigente, auditoría |
+| `portfolio.recovery.*` y `platform.recovery.approve` | Autorización y consumo de descarga integral | Propietario y operador independientes, expiración, un solo uso y auditoría |
+| `commercial.*` y `platform.commercial.*` | Vínculo, contratación y estados | Contrato Core por cartera y rol comercial. Sin acceso financiero implícito |
 
-## Límite de Core
+Las vistas de consulta no deben ejecutar motores que escriben. Las rutas históricas, los filtros y las exportaciones leen capturas inmutables. El dashboard y la configuración operativa se bloquean durante suspensión. El contenido compartido por Inertia fuera de rutas operativas se limita a presentación.
 
-El contrato de Fase 3 `/api/v1/workspaces/.../status` exige un token de usuario propietario y una prueba ligada al propietario. Un operador, lector o proceso de cola no dispone de ese token. Guardarlo para tareas de fondo expondría credenciales personales. Una proyección de 30 segundos no basta para renovar derechos de forma autónoma. Se requiere una lectura M2M de solo estado, acotada a la aplicación y ambiente, mediante un cliente dedicado. El contrato comercial y las operaciones Stripe existentes permanecen intactos.
+Los comandos de respaldo, restauración, migración de estructura y mantenimiento autorizado tienen contratos administrativos separados. `tenants:backfill-legacy` requiere validaciones propias y no forma parte del ciclo comercial. El comando de prueba directa de LabsMobile está deshabilitado en modo multicar­tera. Las tareas nuevas no deben usar una excepción general por ejecutar en CLI.
+
+La guardia de modelos protege escrituras Eloquent individuales. El middleware y las transacciones cubren las actualizaciones masivas del controlador y los métodos de servicio que las realizan. El callback técnico es una excepción limitada al resultado de un envío previo. Se debe revisar cada nuevo `DB::table`, `update`, `delete`, `insert` y consulta sin alcance antes de incorporarlo.
