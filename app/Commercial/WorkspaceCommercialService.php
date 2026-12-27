@@ -62,6 +62,9 @@ class WorkspaceCommercialService
         $result = DB::transaction(function () use ($tenant, $actor, $token, $action, $offer, $key) {
             $account = $this->lockAccount($tenant, $actor);
             try {
+                if (!in_array($action, ['bind', 'status'], true) && $account->core_owner_revision !== $account->owner_revision) {
+                    throw new CommercialFailure('core_conflict');
+                }
                 $data = $this->core->call($account, $tenant->public_id, $actor, $token, $action, $offer, $key);
                 if (in_array($action, ['bind', 'status'], true)) $this->project($account, $tenant, $actor, $data);
                 return $data;
@@ -86,14 +89,17 @@ class WorkspaceCommercialService
         if (!CoreProfile::validId($offer)) throw new CommercialFailure('offer_unavailable');
         return DB::transaction(function () use ($tenant, $actor, $offer) {
             $account = $this->lockAccount($tenant, $actor);
+            if ($account->core_owner_revision !== $account->owner_revision) throw new CommercialFailure('core_conflict');
             $existing = CommercialCheckoutAttempt::where('commercial_account_id', $account->id)->whereIn('state', self::OPEN)
+                ->where('owner_revision', $account->owner_revision)
                 ->latest('id')->first();
             if ($existing) {
                 if ($existing->offer_id !== $offer) throw new CommercialFailure('checkout_pending');
                 return $existing;
             }
             $attempt = CommercialCheckoutAttempt::create(['commercial_account_id' => $account->id,
-                'offer_id' => $offer, 'idempotency_key' => (string) Str::uuid(), 'state' => 'created']);
+                'offer_id' => $offer, 'idempotency_key' => (string) Str::uuid(), 'state' => 'created',
+                'owner_revision' => $account->owner_revision]);
             $this->audit->record('checkout.requested', $tenant->id, $actor->id, ['offer_id' => $offer]);
             return $attempt;
         }, 3);
@@ -103,7 +109,8 @@ class WorkspaceCommercialService
     {
         return DB::transaction(function () use ($tenant, $actor) {
             $account = $this->lockAccount($tenant, $actor);
-            return CommercialCheckoutAttempt::where('commercial_account_id', $account->id)->latest('id')->first();
+            return CommercialCheckoutAttempt::where('commercial_account_id', $account->id)
+                ->where('owner_revision', $account->owner_revision)->latest('id')->first();
         }, 3);
     }
 
@@ -113,6 +120,7 @@ class WorkspaceCommercialService
         DB::transaction(function () use ($tenant, $actor, $attempt, $state) {
             $account = $this->lockAccount($tenant, $actor);
             abort_unless((int) $attempt->commercial_account_id === (int) $account->id, 403);
+            abort_unless($attempt->owner_revision === $account->owner_revision, 409);
             $attempt->update(['state' => $state]);
             $this->audit->record('checkout.observed', $tenant->id, $actor->id, ['state' => $state]);
         }, 3);
@@ -162,7 +170,14 @@ class WorkspaceCommercialService
             if (!$covered || !$covered->isAfter(now())) throw new CommercialFailure('invalid_core_response');
             if ($covered->isBefore($until)) $until = $covered;
         }
+        if ($account->core_owner_revision !== $account->owner_revision) {
+            // Core has confirmed the new owner and checked outstanding hosted operations.
+            CommercialCheckoutAttempt::where('commercial_account_id', $account->id)
+                ->where('owner_revision', '<', $account->owner_revision)->whereIn('state', self::OPEN)
+                ->update(['state' => 'expired']);
+        }
         $account->update(['core_account_id' => $data['account_id'], 'core_organization_id' => $data['organization_id'],
+            'core_owner_revision' => $account->owner_revision,
             'state' => $data['state'], 'covered_until' => $covered, 'verified_at' => $verified,
             'valid_until' => $until, 'last_error' => null]);
     }
