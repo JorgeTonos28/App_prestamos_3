@@ -647,28 +647,7 @@ class LoanController extends Controller
 
     public function downloadLegalContract(Loan $loan)
     {
-        $loan->load('client');
-
-        $template = Setting::where('key', 'legal_contract_template')->value('value');
-
-        if (!$template) {
-            $template = "CONTRATO DE PRÃ‰STAMO\n\nCliente: {client_name}\nCÃ©dula: {client_national_id}\nDirecciÃ³n: {client_address}\nTelÃ©fono: {client_phone}\n\nPrÃ©stamo: {loan_code}\nFecha de inicio: {loan_start_date}\nMonto principal: {loan_amount}\nGastos legales: {legal_fee_amount}\n\nFecha de generaciÃ³n: {today_date}\n";
-        }
-
-        $replacements = [
-            '{client_name}' => trim($loan->client->first_name . ' ' . $loan->client->last_name),
-            '{client_national_id}' => $loan->client->national_id,
-            '{client_address}' => $loan->client->address ?? 'N/A',
-            '{client_phone}' => $loan->client->phone ?? 'N/A',
-            '{client_email}' => $loan->client->email ?? 'N/A',
-            '{loan_code}' => $loan->code,
-            '{loan_start_date}' => $loan->start_date?->format('Y-m-d'),
-            '{loan_amount}' => number_format((float) $loan->principal_initial, 2),
-            '{legal_fee_amount}' => number_format((float) $loan->legal_fee_amount, 2),
-            '{today_date}' => now()->format('Y-m-d'),
-        ];
-
-        $content = str_replace(array_keys($replacements), array_values($replacements), $template);
+        $content = app(\App\Services\LegalContractRenderer::class)->render($loan, now());
         $fileName = "contrato_{$loan->code}.txt";
 
         return response($content, 200, [

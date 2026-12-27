@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class LoanLedgerEntry extends Model
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Tenancy\GuardsCommercialWrites;
     use HasFactory;
 
     protected $guarded = [];

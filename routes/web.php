@@ -17,9 +17,9 @@ Route::get('/', function () {
 Route::get('/webhooks/labsmobile/delivery', [LabsMobileWebhookController::class, 'delivery'])
     ->name('webhooks.labsmobile.delivery');
 
-Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'identity.session', 'tenant', 'tenant.resource', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'identity.session', 'tenant', 'tenant.resource', 'commercial.access', 'verified'])->name('dashboard');
 
-Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
+Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource', 'commercial.access'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
@@ -58,7 +58,7 @@ Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->gr
     Route::get('/cartera/miembros', [\App\Http\Controllers\TenantController::class, 'members'])->name('tenants.members');
     Route::put('/cartera/miembros/{user}', [\App\Http\Controllers\TenantController::class, 'updateMember'])->name('tenants.members.update');
 });
-Route::get('/cartera/archivos/{name}', [\App\Http\Controllers\TenantAssetController::class, 'show'])->middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->name('tenant.assets.show');
+Route::get('/cartera/archivos/{name}', [\App\Http\Controllers\TenantAssetController::class, 'show'])->middleware(['auth', 'identity.session', 'tenant', 'tenant.resource', 'commercial.access'])->name('tenant.assets.show');
 
 Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
     Route::get('/cartera/membresia', [\App\Http\Controllers\CommercialController::class, 'index'])->name('commercial.index');
@@ -68,7 +68,22 @@ Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->gr
     Route::post('/cartera/membresia/transferir', [\App\Http\Controllers\CommercialController::class, 'transfer'])->name('commercial.transfer');
     Route::post('/cartera/membresia/conciliar', [\App\Http\Controllers\CommercialController::class, 'reconcile'])->name('commercial.reconcile');
 });
+Route::post('/administracion/recuperaciones/{id}/aprobar', [\App\Http\Controllers\PortfolioDataRecoveryController::class, 'approve'])
+    ->middleware(['auth', 'identity.session', 'throttle:10,1'])->whereUlid('id')->name('platform.recovery.approve');
 Route::get('/administracion/comercial', [\App\Http\Controllers\PlatformCommercialController::class, 'index'])
     ->middleware(['auth', 'identity.session'])->name('platform.commercial');
 Route::post('/administracion/comercial/{tenant}/conciliar', [\App\Http\Controllers\PlatformCommercialController::class, 'reconcile'])
     ->middleware(['auth', 'identity.session', 'throttle:10,1'])->name('platform.commercial.reconcile');
+
+Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
+    Route::post('/cartera/recuperacion', [\App\Http\Controllers\PortfolioDataRecoveryController::class, 'request'])
+        ->middleware('throttle:5,1')->name('portfolio.recovery.request');
+    Route::post('/cartera/recuperacion/{id}/descargar', [\App\Http\Controllers\PortfolioDataRecoveryController::class, 'download'])
+        ->whereUlid('id')->name('portfolio.recovery.download');
+    Route::get('/cartera/estado', [\App\Http\Controllers\PortfolioStatusController::class, 'show'])->name('portfolio.status');
+    Route::post('/cartera/conciliacion/confirmar', [\App\Http\Controllers\PortfolioStatusController::class, 'confirm'])->name('portfolio.reconciliation.confirm');
+    Route::get('/historial/{kind}/exportar', [\App\Http\Controllers\PortfolioHistoryController::class, 'export'])->name('history.export');
+    Route::get('/historial/contratos/{id}', [\App\Http\Controllers\PortfolioHistoryController::class, 'contract'])->whereNumber('id')->name('history.contract');
+    Route::get('/historial/{kind}/{id}', [\App\Http\Controllers\PortfolioHistoryController::class, 'show'])->whereNumber('id')->name('history.show');
+    Route::get('/historial/{kind}', [\App\Http\Controllers\PortfolioHistoryController::class, 'index'])->name('history.index');
+});

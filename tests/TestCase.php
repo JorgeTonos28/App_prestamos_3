@@ -29,6 +29,10 @@ abstract class TestCase extends BaseTestCase
         $config->set('queue.default', 'sync');
         $config->set('cache.default', 'array');
         $config->set('session.driver', 'array');
+        // Legacy fixtures predate commercial coverage. Enforcement tests opt in explicitly.
+        $config->set('commercial.legacy_development_writes', true);
+        $config->set('commercial.enabled', false);
+        $config->set('tenancy.enabled', false);
 
         return $app;
     }

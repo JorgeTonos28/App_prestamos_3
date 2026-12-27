@@ -48,7 +48,10 @@ class PlatformCommercialController extends Controller
             ];
         });
         $events = CommercialEvent::latest('id')->limit(50)->get(['id', 'tenant_id', 'actor_user_id', 'event', 'details', 'created_at']);
-        return Inertia::render('Commercial/Platform', compact('accounts', 'tenants', 'owners', 'events'));
+        $recoveryRequests = \App\Models\PortfolioDataRecoveryRequest::where('state', 'pending')
+            ->where('expires_at', '>', now())->orderBy('created_at')->limit(100)
+            ->get(['id','tenant_id','owner_user_id','reference','purpose','expires_at']);
+        return Inertia::render('Commercial/Platform', compact('accounts', 'tenants', 'owners', 'events', 'recoveryRequests'));
     }
 
     public function reconcile(Request $request, string $tenant, WorkspaceCommercialService $service, CaonaIdentityClient $identity)

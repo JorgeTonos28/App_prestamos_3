@@ -19,6 +19,8 @@ import PaymentModal from '@/Components/PaymentModal.vue';
 import LegalPayoffModal from '@/Components/LegalPayoffModal.vue';
 import AddLegalFeeModal from '@/Components/AddLegalFeeModal.vue';
 import SendSmsModal from '@/Components/SendSmsModal.vue';
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 
 const page = usePage();
 
@@ -342,7 +344,7 @@ const downloadCSV = () => {
         <div class="pt-2 pb-6 space-y-6">
             <div class="bg-white rounded-2xl border border-surface-100 shadow-sm p-3 md:p-4">
                 <div class="flex flex-wrap items-center gap-2">
-                    <SendSmsModal
+                    <SendSmsModal v-if="canWrite"
                         :client="loan.client"
                         :loan="loan"
                         variant="ghost"
@@ -352,6 +354,7 @@ const downloadCSV = () => {
                     <Button
                         v-if="loan.status === 'closed'"
                         @click="openLoanAdjustment"
+                        :disabled="!canWrite"
                         variant="ghost"
                         class="h-9 px-3 text-sm text-info-700 hover:text-info-800 hover:bg-info-50"
                     >
@@ -361,6 +364,7 @@ const downloadCSV = () => {
                     <Button
                         v-if="loan.status === 'under_adjustment'"
                         @click="closeLoanAdjustment"
+                        :disabled="!canWrite"
                         variant="ghost"
                         class="h-9 px-3 text-sm text-success-700 hover:text-success-800 hover:bg-success-50"
                     >
@@ -370,13 +374,14 @@ const downloadCSV = () => {
                     <Button
                         v-if="loan.status === 'active' || loan.status === 'defaulted'"
                         @click="showCancellationModal = true"
+                        :disabled="!canWrite"
                         variant="ghost"
                         class="h-9 px-3 text-sm text-danger-500 hover:text-danger-700 hover:bg-danger-50"
                     >
                         <i class="fa-solid fa-ban mr-2"></i> {{ loan.payments_count > 0 ? 'Incobrable' : 'Cancelar' }}
                     </Button>
 
-                    <Button v-if="loan.status === 'active' || loan.status === 'defaulted'" variant="ghost" class="h-9 px-3 text-sm text-warning-600 hover:text-warning-700 hover:bg-warning-50" @click="showAddLegalFeeModal = true">
+                    <Button v-if="loan.status === 'active' || loan.status === 'defaulted'" :disabled="!canWrite" variant="ghost" class="h-9 px-3 text-sm text-warning-600 hover:text-warning-700 hover:bg-warning-50" @click="showAddLegalFeeModal = true">
                         <i class="fa-solid fa-scale-balanced mr-2"></i> Agregar gasto legal
                     </Button>
 
@@ -392,7 +397,7 @@ const downloadCSV = () => {
                         <i class="fa-solid fa-file-signature mr-2"></i> Documento Legal
                     </Button>
 
-                    <Button v-if="loan.status === 'active' || loan.status === 'defaulted' || loan.status === 'under_adjustment'" @click="showPaymentModal = true" class="h-9 bg-success-600 hover:bg-success-700 text-white rounded-xl shadow-md px-4 text-sm transition-all cursor-pointer whitespace-nowrap">
+                    <Button v-if="loan.status === 'active' || loan.status === 'defaulted' || loan.status === 'under_adjustment'" :disabled="!canWrite" @click="showPaymentModal = true" class="h-9 bg-success-600 hover:bg-success-700 text-white rounded-xl shadow-md px-4 text-sm transition-all cursor-pointer whitespace-nowrap">
                         <i class="fa-solid fa-money-bill-wave mr-2"></i> Registrar Pago
                     </Button>
                 </div>
@@ -776,6 +781,7 @@ const downloadCSV = () => {
                                     <TableCell class="text-right font-bold text-surface-800">{{ formatCurrency(entry.balance_after) }}</TableCell>
                                     <TableCell v-if="canDeletePayments" class="text-right pr-6">
                                         <button v-if="entry.type === 'payment' && (entry.payment_id || entry.meta?.payment_id)"
+                                            :disabled="!canWrite"
                                             @click="confirmDeletePayment(entry)"
                                             class="text-surface-300 hover:text-danger-500 transition-colors p-1"
                                             title="Eliminar Pago">

@@ -31,6 +31,12 @@ class PaymentService
 
     public function registerPayment(Loan $loan, Carbon $paidAt, float $amount, string $method, ?string $reference = null, ?string $notes = null): Payment
     {
+        return app(\App\Commercial\CommercialAccess::class)->loan($loan,
+            fn (Loan $locked) => $this->registerLocked($locked, $paidAt, $amount, $method, $reference, $notes));
+    }
+
+    private function registerLocked(Loan $loan, Carbon $paidAt, float $amount, string $method, ?string $reference, ?string $notes): Payment
+    {
         return DB::transaction(function () use ($loan, $paidAt, $amount, $method, $reference, $notes) {
             $loan = $loan->fresh();
             $paymentDate = $paidAt->copy()->startOfDay();
@@ -206,6 +212,12 @@ class PaymentService
 
     public function deletePayment(Payment $payment): void
     {
+        $loan = Loan::findOrFail($payment->loan_id);
+        app(\App\Commercial\CommercialAccess::class)->loan($loan, fn () => $this->deleteLocked($payment));
+    }
+
+    private function deleteLocked(Payment $payment): void
+    {
         DB::transaction(function () use ($payment) {
             $loan = $payment->loan;
 
@@ -270,6 +282,11 @@ class PaymentService
 
     public function recalculateLedgerBalances(Loan $loan): void
     {
+        app(\App\Commercial\CommercialAccess::class)->loan($loan, fn (Loan $locked) => $this->recalculateLocked($locked));
+    }
+
+    private function recalculateLocked(Loan $loan): void
+    {
         $loan = $loan->fresh();
 
         $entries = LoanLedgerEntry::where('loan_id', $loan->id)
@@ -318,6 +335,12 @@ class PaymentService
     }
 
     public function postAccrualsThroughDueDates(Loan $loan, Carbon $asOfDate, ?int $triggeredByPaymentId = null): void
+    {
+        app(\App\Commercial\CommercialAccess::class)->loan($loan,
+            fn (Loan $locked) => $this->postAccrualsLocked($locked, $asOfDate, $triggeredByPaymentId));
+    }
+
+    private function postAccrualsLocked(Loan $loan, Carbon $asOfDate, ?int $triggeredByPaymentId): void
     {
         $loan = $loan->fresh();
 

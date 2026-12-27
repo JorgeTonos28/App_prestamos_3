@@ -103,6 +103,9 @@ class CommercialWorkspaceTest extends TestCase
             return Http::response(['data' => $this->bindings[$tenant] + ['tenant' => $tenant,
                 'owner' => $proof['owner'], 'revision' => $proof['revision'], 'environment' => 'sandbox',
                 'state' => $this->commercialState, 'covered_until' => $this->coveredUntil, 'cancel_at_period_end' => false,
+                'coverage_started_at' => $this->coveredUntil ? now()->subDay()->toIso8601String() : null,
+                'operational_policy' => ['revision' => 1, 'state' => in_array($this->commercialState, ['active','canceling','manual'], true) ? 'active' : 'none',
+                    'coverage_ended_at' => null, 'grace_until' => null, 'suspension_at' => null],
                 'verified_at' => now()->toIso8601String(), 'valid_until' => now()->addSeconds(30)->toIso8601String()]]);
         });
     }

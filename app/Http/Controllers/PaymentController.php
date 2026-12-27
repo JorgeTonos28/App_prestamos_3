@@ -71,6 +71,8 @@ class PaymentController extends Controller
             DB::transaction(function () use ($payment, $paymentService) {
                 $paymentService->deletePayment($payment);
             });
+        } catch (\App\Commercial\CommercialWriteDenied $e) {
+            throw $e;
         } catch (\Throwable $e) {
             Log::error('Payment reversal failed.', [
                 'tenant_id' => app(\App\Tenancy\TenantContext::class)->id(),

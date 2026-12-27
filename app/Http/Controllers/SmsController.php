@@ -50,6 +50,8 @@ class SmsController extends Controller
                 'manual',
                 $request->user(),
             );
+        } catch (\App\Commercial\CommercialWriteDenied $e) {
+            throw $e;
         } catch (Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('SMS dispatch failed', [
                 'tenant_id' => app(\App\Tenancy\TenantContext::class)->id(),

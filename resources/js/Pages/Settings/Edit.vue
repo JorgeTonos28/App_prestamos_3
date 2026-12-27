@@ -81,6 +81,8 @@ const submit = () => {
         onSuccess: () => form.reset('logo', 'dark_logo', 'favicon'),
     });
 };
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 </script>
 
 <template>
@@ -135,7 +137,7 @@ const submit = () => {
                     </div>
 
                     <div v-if="activeTab !== 'sms'" class="mt-8 flex justify-end border-t border-surface-100 pt-6">
-                        <Button type="button" :disabled="form.processing" class="rounded-xl bg-primary-600 px-8 text-white hover:bg-primary-700" @click="submit">
+                        <Button type="button" :disabled="form.processing || !canWrite" class="rounded-xl bg-primary-600 px-8 text-white hover:bg-primary-700" @click="submit">
                             <i class="fa-solid fa-save mr-2"></i>{{ form.processing ? 'Guardando...' : 'Guardar configuración' }}
                         </Button>
                     </div>

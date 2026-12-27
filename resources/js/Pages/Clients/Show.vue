@@ -15,6 +15,8 @@ import { Badge } from '@/Components/ui/badge';
 import { ref, computed } from 'vue';
 import { Checkbox } from '@/Components/ui/checkbox';
 import SendSmsModal from '@/Components/SendSmsModal.vue';
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 
 const props = defineProps({
     client: Object,
@@ -89,12 +91,12 @@ const statusLabel = (status) => {
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <SendSmsModal
+                    <SendSmsModal v-if="canWrite"
                         :client="client"
                         variant="outline"
                         button-class="rounded-xl px-5"
                     />
-                    <Link :href="route('clients.edit', client.id)">
+                    <Link v-if="canWrite" :href="route('clients.edit', client.id)">
                         <Button class="bg-primary-600 hover:bg-primary-700 text-white rounded-xl shadow-md px-6 transition-all hover:scale-105 !cursor-pointer">
                             <i class="fa-solid fa-pen mr-2"></i> Editar Cliente
                         </Button>
@@ -247,7 +249,7 @@ const statusLabel = (status) => {
                             <Button v-if="canConsolidate" @click="proceedToConsolidation" size="sm" class="bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow-sm cursor-pointer animate-in fade-in zoom-in duration-200">
                                 <i class="fa-solid fa-link mr-2"></i> Unificar Deuda
                             </Button>
-                            <Link :href="route('loans.create', { client_id: client.id })">
+                            <Link v-if="canWrite" :href="route('loans.create', { client_id: client.id })">
                                 <Button size="sm" class="rounded-lg shadow-sm cursor-pointer">
                                     <i class="fa-solid fa-plus mr-2"></i> Nuevo
                                 </Button>

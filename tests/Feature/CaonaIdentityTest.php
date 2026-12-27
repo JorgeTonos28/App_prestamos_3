@@ -178,6 +178,16 @@ class CaonaIdentityTest extends TestCase
         $this->post(route('tenants.store'), ['name' => 'Unauthorized'])->assertForbidden();
     }
 
+    public function test_identity_confirmation_and_signed_out_pages_render(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\HandleInertiaRequests::class);
+        $this->finishCallback($this->begin())->assertRedirect(route('identity.complete'));
+        $this->get(route('identity.complete'), ['X-Inertia' => 'true'])
+            ->assertOk()->assertJsonPath('component', 'Identity/Complete');
+        $this->get(route('identity.signed-out'), ['X-Inertia' => 'true'])
+            ->assertOk()->assertJsonPath('component', 'Identity/SignedOut');
+    }
+
     public function test_every_protected_request_rechecks_core_and_revocation(): void
     {
         $user = $this->linkedUser();

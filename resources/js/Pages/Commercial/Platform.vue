@@ -1,7 +1,7 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
 import { reactive } from 'vue'
-defineProps({ accounts: Object, tenants: Object, owners: Object, events: Array })
+defineProps({ accounts: Object, tenants: Object, owners: Object, events: Array, recoveryRequests: Array })
 const references = reactive({})
 const reconcile = tenant => router.post(route('platform.commercial.reconcile', tenant), { reference: references[tenant] })
 </script>
@@ -30,6 +30,14 @@ const reconcile = tenant => router.post(route('platform.commercial.reconcile', t
       </table>
     </div>
     <nav class="flex gap-2"><Link v-for="link in accounts.links" :key="link.label" :href="link.url || '#'" class="rounded border px-2 py-1" :aria-disabled="!link.url">{{ link.label.replace(/&laquo;|&raquo;/g, '') }}</Link></nav>
+    <h2 class="text-xl font-semibold">Solicitudes de recuperación</h2>
+    <p>Verifica la solicitud del propietario por el procedimiento administrativo antes de aprobar. La descarga corresponde únicamente al propietario.</p>
+    <form v-for="item in recoveryRequests" :key="item.id" class="flex flex-wrap gap-2 border-b py-2"
+      @submit.prevent="router.post(route('platform.recovery.approve', item.id), { reference: references[item.id] })">
+      <span>Cartera {{ item.tenant_id }} · {{ item.reference }} · {{ item.purpose }}</span>
+      <input v-model="references[item.id]" required pattern="[A-Za-z0-9._-]{3,120}" placeholder="Referencia de aprobación" class="rounded border px-2">
+      <button class="rounded border px-3">Aprobar solicitud</button>
+    </form>
     <h2 class="text-xl font-semibold">Auditoría reciente</h2>
     <ul><li v-for="event in events" :key="event.id" class="border-b py-1">{{ event.created_at }} · {{ event.event }} · cartera {{ event.tenant_id || '—' }} · actor {{ event.actor_user_id || 'servicio' }}</li></ul>
     <Link :href="route('tenants.index')">Volver a carteras</Link>

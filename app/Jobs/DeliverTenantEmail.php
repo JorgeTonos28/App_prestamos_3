@@ -22,19 +22,32 @@ class DeliverTenantEmail implements ShouldQueue
     // A transport failure can be ambiguous. Reconcile before retrying manually.
     public int $tries = 1;
 
-    public function __construct(public readonly int $tenantId, public readonly string $kind, public readonly ?int $loanId = null) {}
+    public ?int $queuedAt = null;
+
+    public function __construct(public readonly int $tenantId, public readonly string $kind, public readonly ?int $loanId = null)
+    {
+        $this->queuedAt = now()->timestamp;
+    }
 
     public function handle(TenantContext $context, ArrearsCalculator $calculator): void
     {
         if (!config('tenancy.enabled') || !Tenant::whereKey($this->tenantId)->where('status', 'active')->exists()) return;
 
         $context->run($this->tenantId, function () use ($calculator) {
+            try {
+                app(\App\Commercial\CommercialAccess::class)->assertQueuedMessaging($this->tenantId, $this->queuedAt);
+            } catch (\App\Commercial\CommercialWriteDenied) {
+                return;
+            }
             if ($this->kind === 'overdue') {
                 $loan = Loan::with(['client', 'ledgerEntries'])->where('status', 'active')
                     ->where('is_archived', false)->find($this->loanId);
                 if (!$loan?->client?->email) return;
                 $arrears = $calculator->calculate($loan);
                 if (($arrears['amount'] ?? 0) > 0) {
+                    try {
+                        app(\App\Commercial\CommercialAccess::class)->assertQueuedMessaging($this->tenantId, $this->queuedAt);
+                    } catch (\App\Commercial\CommercialWriteDenied) { return; }
                     Mail::to($loan->client->email)->sendNow(new OverdueLoanMail($loan, $arrears));
                 }
                 return;
@@ -61,6 +74,9 @@ class DeliverTenantEmail implements ShouldQueue
                         'balance' => (float) $loan->balance_total];
                 }
             }
+            try {
+                app(\App\Commercial\CommercialAccess::class)->assertQueuedMessaging($this->tenantId, $this->queuedAt);
+            } catch (\App\Commercial\CommercialWriteDenied) { return; }
             Mail::to($email)->sendNow(new AdminLoanStatusSummaryMail($overdue, $legal));
         });
     }

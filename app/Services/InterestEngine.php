@@ -27,6 +27,12 @@ class InterestEngine
      */
     public function accrueUpTo(Loan $loan, Carbon $targetDate, ?int $triggeredByPaymentId = null, bool $isCutoffCalculation = false): void
     {
+        app(\App\Commercial\CommercialAccess::class)->loan($loan,
+            fn (Loan $locked) => $this->accrueLocked($locked, $targetDate, $triggeredByPaymentId, $isCutoffCalculation));
+    }
+
+    private function accrueLocked(Loan $loan, Carbon $targetDate, ?int $triggeredByPaymentId, bool $isCutoffCalculation): void
+    {
         if (!in_array($loan->status, ['active', 'under_adjustment'], true) || $loan->consolidated_into_loan_id !== null) {
             return;
         }

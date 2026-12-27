@@ -27,6 +27,38 @@ class WorkspaceCommercialService
         return TenantCommercialAccount::where('tenant_id', $tenant->id)->where('environment', 'sandbox')->first();
     }
 
+    // Read-only service credential. No owner token is stored or reused by workers.
+    public function refreshOperationalProjection(Tenant $tenant): void
+    {
+        $account = $this->current($tenant);
+        if (!$account || !$account->core_account_id || $this->pending($account)) return;
+        $owner = User::find($account->owner_user_id);
+        if (!$owner || !$owner->isFederated() || !$this->isOwner($tenant, $owner->id)) return;
+        try {
+            $data = app(CommercialStatusClient::class)->status($tenant->public_id);
+            DB::transaction(function () use ($tenant, $account, $owner, $data) {
+                $locked = $this->lockOwnerRow($tenant);
+                $current = $this->current($locked);
+                if (!$current || $current->owner_revision !== $account->owner_revision
+                    || $current->owner_user_id !== $owner->id || $this->pending($current)
+                    || !$this->isOwner($locked, $owner->id) || $locked->status !== 'active') return;
+                if ($current->verified_at && is_string($data['verified_at'] ?? null)
+                    && CarbonImmutable::parse($data['verified_at'])->isBefore($current->verified_at)) return;
+                $this->project($current, $locked, $owner, $data);
+            }, 3);
+        } catch (CommercialFailure|\Carbon\Exceptions\InvalidFormatException $failure) {
+            DB::transaction(function () use ($tenant, $account, $failure) {
+                $this->lockOwnerRow($tenant);
+                $current = $this->current($tenant);
+                if (!$current || $current->owner_revision !== $account->owner_revision || $this->pending($current)) return;
+                // A transport failure cannot erase a previously observed security block.
+                $state = $current->state === 'blocked' ? 'blocked'
+                    : ($failure instanceof CommercialFailure && $failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending');
+                $current->update(['state' => $state, 'valid_until' => null, 'last_error' => $failure instanceof CommercialFailure ? $failure->reason : 'invalid_core_response']);
+            }, 3);
+        }
+    }
+
     public function claim(Tenant $tenant, User $actor): TenantCommercialAccount
     {
         return DB::transaction(function () use ($tenant, $actor) {
@@ -176,8 +208,9 @@ class WorkspaceCommercialService
                 if (in_array($action, ['bind', 'status'], true)) $this->project($account, $tenant, $actor, $data);
                 return $data;
             } catch (CommercialFailure $failure) {
-                $account->update(['state' => $failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending',
-                    'covered_until' => null, 'valid_until' => null, 'last_error' => $failure->reason]);
+                $account->update(['state' => $account->state === 'blocked' ? 'blocked'
+                        : ($failure->reason === 'core_unavailable' ? 'core_unavailable' : 'sync_pending'),
+                    'valid_until' => null, 'last_error' => $failure->reason]);
                 $this->audit->record('core.request_failed', $tenant->id, $actor->id, ['reason' => $failure->reason]);
                 // Commit the invalidation before propagating the safe error.
                 return ['_failure' => $failure->reason];
@@ -279,27 +312,72 @@ class WorkspaceCommercialService
             || ($account->core_organization_id && $account->core_organization_id !== $data['organization_id'])) {
             throw new CommercialFailure('binding_conflict');
         }
-        try {
-            $verified = CarbonImmutable::parse($data['verified_at'] ?? '');
-            $until = CarbonImmutable::parse($data['valid_until'] ?? '');
-            $covered = isset($data['covered_until']) ? CarbonImmutable::parse($data['covered_until']) : null;
-        } catch (\Throwable) { throw new CommercialFailure('invalid_core_response'); }
-        if (!isset($data['verified_at'], $data['valid_until']) || $verified->isAfter(now()->addSeconds(5))
-            || $verified->isBefore(now()->subMinutes(2)) || !$until->isAfter(now())
-            || $until->isAfter($verified->addSeconds(35))) throw new CommercialFailure('invalid_core_response');
-        if (in_array($data['state'], ['active', 'canceling', 'manual'], true)) {
-            if (!$covered || !$covered->isAfter(now())) throw new CommercialFailure('invalid_core_response');
-            if ($covered->isBefore($until)) $until = $covered;
+        $policy = $data['operational_policy'] ?? null;
+        if (!is_array($policy) || ($policy['revision'] ?? null) !== 1
+            || !in_array($policy['state'] ?? null, ['active','grace','suspended','blocked','none','pending','unknown'], true)) {
+            throw new CommercialFailure('invalid_core_response');
         }
+        $date = static function ($value): ?CarbonImmutable {
+            if ($value === null) return null;
+            if (!is_string($value) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)$/D', $value)) {
+                throw new CommercialFailure('invalid_core_response');
+            }
+            try { return CarbonImmutable::parse($value)->setTimezone(config('app.timezone')); }
+            catch (\Throwable) { throw new CommercialFailure('invalid_core_response'); }
+        };
+        $verified = $date($data['verified_at'] ?? null);
+        $until = $date($data['valid_until'] ?? null);
+        $covered = $date($data['covered_until'] ?? null);
+        $started = $date($data['coverage_started_at'] ?? null);
+        $ended = $date($policy['coverage_ended_at'] ?? null);
+        $grace = $date($policy['grace_until'] ?? null);
+        $cutoff = $date($policy['suspension_at'] ?? null);
+        $mode = $policy['state'];
+        if (!$verified || !$until || $verified->isAfter(now()->addSeconds(5)) || $verified->isBefore(now()->subMinutes(2))
+            || !$until->isAfter(now()) || $until->isAfter($verified->addSeconds(35))
+            || ($mode === 'active' && (!$covered || !$covered->isFuture() || !$started || $started->isAfter($verified)))
+            || ($mode === 'grace' && (!$ended || !$grace || !$cutoff || $ended->isFuture() || !$grace->isFuture()
+                || !$grace->equalTo($cutoff) || $grace->isAfter($ended->addHours(168))))
+            || ($mode === 'suspended' && (!$ended || !$cutoff || $cutoff->isFuture() || $cutoff->isBefore($ended)))
+            || ($data['state'] === 'blocked' && $mode !== 'blocked')) throw new CommercialFailure('invalid_core_response');
+        $until = min($until, $verified->addSeconds(30), CarbonImmutable::now()->addSeconds(30));
+        if ($mode === 'active') $until = min($until, $covered);
+        if ($mode === 'grace') $until = min($until, $grace);
         if ($account->core_owner_revision !== $account->owner_revision) {
-            // Core has confirmed the new owner and checked outstanding hosted operations.
             CommercialCheckoutAttempt::where('commercial_account_id', $account->id)
                 ->where('owner_revision', '<', $account->owner_revision)->whereIn('state', self::OPEN)
                 ->update(['state' => 'expired']);
         }
+        $suspended = $account->accrual_suspended_at;
+        // A conflicting projection cannot move an established cutoff or reopen grace.
+        if ($suspended && ($mode === 'grace' || ($mode === 'suspended' && !$cutoff->equalTo($suspended)))) {
+            throw new CommercialFailure('invalid_core_response');
+        }
+        $previousDeadline = $account->grace_until ?? $account->covered_until;
+        $gap = $mode === 'active' && $previousDeadline && !$previousDeadline->isFuture()
+            && $started && $started->isAfter($previousDeadline);
+        if ($mode === 'suspended') {
+            $suspended = $cutoff;
+            app(HistoricalPortfolio::class)->freeze($account, $cutoff);
+        } elseif ($gap && !$suspended) {
+            // A renewal may be discovered after the interruption. Preserve the effective cutoff.
+            $suspended = $previousDeadline;
+            app(HistoricalPortfolio::class)->freeze($account, $previousDeadline);
+        }
+        $resume = $mode === 'active' && $suspended && !$account->accrual_resume_requested_at;
+        $guard = $account->history_guard_started_at;
+        if (in_array($mode, ['active','grace'], true)) $guard ??= now();
         $account->update(['core_account_id' => $data['account_id'], 'core_organization_id' => $data['organization_id'],
-            'core_owner_revision' => $account->owner_revision,
-            'state' => $data['state'], 'covered_until' => in_array($data['state'], ['active', 'canceling', 'manual'], true) ? $covered : null, 'verified_at' => $verified,
-            'valid_until' => $until, 'last_error' => null]);
+            'core_owner_revision' => $account->owner_revision, 'state' => $data['state'], 'policy_state' => $mode,
+            'covered_until' => $covered ?? (in_array($mode, ['pending','unknown','grace','suspended'], true) ? $account->covered_until : null),
+            'coverage_ended_at' => $ended ?? (in_array($mode, ['pending','unknown'], true) ? $account->coverage_ended_at : null),
+            'grace_until' => $grace ?? (in_array($mode, ['pending','unknown'], true) ? $account->grace_until : null),
+            'suspension_at' => $cutoff ?? $account->suspension_at,
+            'verified_at' => $verified, 'valid_until' => $until, 'last_error' => null,
+            'history_guard_started_at' => $guard, 'accrual_suspended_at' => $suspended,
+            'accrual_resume_requested_at' => $resume ? now() : $account->accrual_resume_requested_at,
+            'accrual_resume_cursor' => $resume ? 0 : $account->accrual_resume_cursor,
+            'reconciliation_required_at' => $resume ? now() : $account->reconciliation_required_at,
+            'reconciliation_confirmed_at' => $resume ? null : $account->reconciliation_confirmed_at]);
     }
 }

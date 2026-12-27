@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
@@ -9,8 +9,26 @@ import { Link, usePage } from '@inertiajs/vue3';
 import ButterflyMascot from '@/Components/ButterflyMascot.vue';
 
 const showingNavigationDropdown = ref(false);
-const user = usePage().props.auth.user;
+const page = usePage();
+const user = computed(() => page.props.auth.user);
+const commercialNotice = computed(() => ({
+    grace: 'La renovación falló. Puedes seguir operando durante el período de gracia.',
+    suspended: 'La cartera está suspendida. Consulta el estado y el corte histórico.',
+    archived: 'La cartera está archivada. Puedes consultar su historial.',
+    reactivating: 'La recuperación financiera está en proceso.',
+    expired: 'La cobertura comercial venció. Puedes consultar y exportar el historial.',
+    none: 'La cartera no tiene cobertura comercial confirmada. Puedes consultar el historial.',
+    past_due: 'Hay un pago pendiente y no existe cobertura vigente. El historial sigue disponible.',
+    pending: 'La contratación está pendiente de confirmación. El historial sigue disponible.',
+    checkout_uncertain: 'La contratación está en revisión. El historial sigue disponible.',
+    renewal_pending: 'La renovación está pendiente de confirmación. El historial sigue disponible.',
+    sync_pending: 'La cobertura está pendiente de sincronización. Puedes consultar el historial.',
+    core_unavailable: 'Caona Core no está disponible temporalmente. Esto no confirma un impago.',
+    unknown: 'La cobertura aún no está verificada. Puedes consultar el historial.',
+}[page.props.commercialAccess] ?? null));
 
+const restricted = computed(() => Boolean(page.props.commercialAccess)
+    && !['active', 'grace'].includes(page.props.commercialAccess));
 const sidebarOpen = ref(false); // Mobile sidebar toggle
 </script>
 
@@ -29,17 +47,18 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
             </div>
 
             <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-                <Link :href="route('dashboard')" :class="{'bg-primary-800/70 text-primary-100': route().current('dashboard'), 'text-primary-200 hover:bg-primary-800/70 hover:text-white': !route().current('dashboard')}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group">
+                <Link v-if="$page.props.commercialEnabled" :href="route('portfolio.status')" class="block rounded-xl px-4 py-3 text-primary-200 hover:bg-primary-800/70">Estado de la cartera</Link>
+                <Link v-if="!restricted" :href="route('dashboard')" :class="{'bg-primary-800/70 text-primary-100': route().current('dashboard'), 'text-primary-200 hover:bg-primary-800/70 hover:text-white': !route().current('dashboard')}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group">
                     <i class="fa-solid fa-gauge w-5 text-center group-hover:scale-110 transition-transform"></i>
                     <span class="font-medium">Dashboard</span>
                 </Link>
 
-                <Link :href="route('clients.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('clients.*'), 'text-primary-200 hover:bg-primary-800/70 hover:text-white': !route().current('clients.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group">
+                <Link v-if="!restricted" :href="route('clients.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('clients.*'), 'text-primary-200 hover:bg-primary-800/70 hover:text-white': !route().current('clients.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group">
                     <i class="fa-solid fa-users w-5 text-center group-hover:scale-110 transition-transform"></i>
                     <span class="font-medium">Clientes</span>
                 </Link>
 
-                <Link :href="route('loans.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('loans.*'), 'text-primary-200 hover:bg-primary-800/70 hover:text-white': !route().current('loans.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group">
+                <Link v-if="!restricted" :href="route('loans.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('loans.*'), 'text-primary-200 hover:bg-primary-800/70 hover:text-white': !route().current('loans.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group">
                     <i class="fa-solid fa-file-invoice-dollar w-5 text-center group-hover:scale-110 transition-transform"></i>
                     <span class="font-medium">Préstamos</span>
                 </Link>
@@ -49,7 +68,7 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
                 <Link :href="route('tenants.index')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-building w-5"></i> Carteras</Link>
                 <Link v-if="$page.props.commercialEnabled && $page.props.tenantRole === 'owner'" :href="route('commercial.index')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-credit-card w-5"></i> Membresía</Link>
                 <Link v-if="$page.props.tenantRole === 'owner'" :href="route('tenants.members')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-user-group w-5"></i> Miembros</Link>
-                <Link v-if="['owner', 'admin'].includes($page.props.tenantRole)" :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
+                <Link v-if="!restricted && ['owner', 'admin'].includes($page.props.tenantRole)" :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-gear w-5 text-center"></i>
                     <span class="font-medium">Configuración</span>
                 </Link>
@@ -75,21 +94,22 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
                 </button>
             </div>
              <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-                <Link :href="route('dashboard')" :class="{'bg-primary-800/70 text-primary-100': route().current('dashboard')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
+                <Link v-if="$page.props.commercialEnabled" :href="route('portfolio.status')" class="block rounded-xl px-4 py-3 text-primary-200 hover:bg-primary-800/70">Estado de la cartera</Link>
+                <Link v-if="!restricted" :href="route('dashboard')" :class="{'bg-primary-800/70 text-primary-100': route().current('dashboard')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-gauge w-5"></i>
                     Dashboard
                 </Link>
-                 <Link :href="route('clients.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('clients.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
+                 <Link v-if="!restricted" :href="route('clients.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('clients.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-users w-5"></i>
                     Clientes
                 </Link>
-                 <Link :href="route('loans.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('loans.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
+                 <Link v-if="!restricted" :href="route('loans.index')" :class="{'bg-primary-800/70 text-primary-100': route().current('loans.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-file-invoice-dollar w-5"></i>
                     Préstamos
                 </Link>
                 <Link :href="route('tenants.index')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-building w-5"></i> Carteras</Link>
                 <Link v-if="$page.props.tenantRole === 'owner'" :href="route('tenants.members')" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white"><i class="fa-solid fa-user-group w-5"></i> Miembros</Link>
-                <Link v-if="['owner', 'admin'].includes($page.props.tenantRole)" :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
+                <Link v-if="!restricted && ['owner', 'admin'].includes($page.props.tenantRole)" :href="route('settings.edit')" :class="{'bg-primary-800/70 text-primary-100': route().current('settings.*')}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-primary-200 hover:bg-primary-800/70 hover:text-white transition-all">
                     <i class="fa-solid fa-gear w-5"></i>
                     Configuración
                 </Link>
@@ -154,6 +174,12 @@ const sidebarOpen = ref(false); // Mobile sidebar toggle
 
             <!-- Content -->
             <main class="flex-1 overflow-x-hidden overflow-y-auto bg-surface-50/50 p-4 sm:p-6 lg:p-8">
+                <div v-if="commercialNotice" role="status" class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    <p class="font-semibold">{{ commercialNotice }}</p>
+                    <p v-if="restricted">Las operaciones financieras y los envíos están temporalmente deshabilitados.</p>
+                    <p v-if="$page.props.commercialCoveredUntil">Último vencimiento registrado · {{ $page.props.commercialCoveredUntil }}</p>
+                    <Link v-if="$page.props.tenantRole === 'owner'" :href="route('commercial.index')" class="mt-2 inline-block underline">Consultar membresía</Link>
+                </div>
                 <div
                     v-if="$page.props.flash?.success || $page.props.flash?.error"
                     class="mb-5 flex items-start gap-3 rounded-xl border p-4 text-sm shadow-sm"

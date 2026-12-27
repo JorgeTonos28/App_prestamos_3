@@ -46,8 +46,18 @@ class HandleInertiaRequests extends Middleware
             'tenantPublicId' => fn () => $request->attributes->get('tenant_public_id'),
             'tenantRole' => fn () => $request->attributes->get('tenant_role'),
             'commercialEnabled' => fn () => config('commercial.enabled') === true,
-            'settings' => $loadSettings,
-            'smsPricing' => fn () => [
+            'commercialAccess' => fn () => $request->attributes->get('commercial_state'),
+            'commercialCoveredUntil' => fn () => $request->attributes->get('commercial_covered_until'),
+            'settings' => function () use ($request, $loadSettings) {
+                $values = $loadSettings();
+                $mode = $request->attributes->get('commercial_state');
+                $operational = in_array($mode, ['active','grace'], true) || app(\App\Commercial\CommercialAccess::class)->legacy();
+                // Routes outside the commercial middleware must never share operational settings.
+                return $operational ? $values
+                    : array_intersect_key($values, array_flip(['app_name','sidebar_logo_height','color_theme']));
+            },
+            'smsPricing' => fn () => !in_array($request->attributes->get('commercial_state'), ['active','grace'], true)
+                && !app(\App\Commercial\CommercialAccess::class)->legacy() ? null : [
                 'test_mode' => (bool) config('services.labsmobile.test_mode', true),
                 'credit_rate' => (float) (Cache::get((config('tenancy.enabled') && !app(\App\Tenancy\TenantContext::class)->id() ? 'tenant:none:sms' : app(\App\Tenancy\TenantContext::class)->cacheKey('labsmobile.price.DO'))) ?? 0),
                 'cost_per_credit_dop' => config('tenancy.enabled')

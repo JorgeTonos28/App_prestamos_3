@@ -11,6 +11,12 @@ class LegalStatusService
 {
     public function moveToLegalIfNeeded(Loan $loan, ?Carbon $asOf = null): bool
     {
+        return app(\App\Commercial\CommercialAccess::class)->loan($loan,
+            fn (Loan $locked) => $this->moveLocked($locked, $asOf));
+    }
+
+    private function moveLocked(Loan $loan, ?Carbon $asOf): bool
+    {
         if (!in_array($loan->status, ['active', 'under_adjustment'], true) || $loan->legal_status || !$loan->legal_auto_enabled) {
             return false;
         }
@@ -81,6 +87,12 @@ class LegalStatusService
 
     public function ensureLegalEntryFeeExists(Loan $loan, ?Carbon $asOf = null): bool
     {
+        return app(\App\Commercial\CommercialAccess::class)->loan($loan,
+            fn (Loan $locked) => $this->ensureLocked($locked, $asOf));
+    }
+
+    private function ensureLocked(Loan $loan, ?Carbon $asOf): bool
+    {
         if (!$loan->legal_status) {
             return false;
         }
@@ -129,6 +141,12 @@ class LegalStatusService
     }
 
     public function recalculateLegalEntry(Loan $loan, ?Carbon $asOf = null): void
+    {
+        app(\App\Commercial\CommercialAccess::class)->loan($loan,
+            fn (Loan $locked) => $this->recalculateLocked($locked, $asOf));
+    }
+
+    private function recalculateLocked(Loan $loan, ?Carbon $asOf): void
     {
         $asOf ??= now();
         $loan = $loan->fresh();

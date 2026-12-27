@@ -56,6 +56,10 @@ class TenantController extends Controller
             Tenant::whereKey($id)->lockForUpdate()->firstOrFail();
             abort_unless(TenantMembership::where('tenant_id',$id)->where('user_id',$request->user()->id)->where('status','active')->where('role','owner')->exists(), 403);
             $member = TenantMembership::where('tenant_id',$id)->where('user_id',$user)->first();
+            // Revocation remains available; no role changes or activation without coverage.
+            if (!$member || $data['status'] !== 'revoked' || $data['role'] !== $member->role) {
+                app(\App\Commercial\CommercialAccess::class)->assertWritable($id);
+            }
             if (config('caona.enabled')) {
                 abort_unless($member && ($member->status === 'active' || $data['status'] === 'revoked'), 403);
             }

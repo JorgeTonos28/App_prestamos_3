@@ -121,6 +121,8 @@ const submit = () => {
 
     form.patch(route('clients.update', props.client.id));
 };
+import { useCommercialAccess } from '@/Composables/useCommercialAccess';
+const canWrite = useCommercialAccess();
 </script>
 
 <template>
@@ -216,7 +218,7 @@ const submit = () => {
                             </div>
 
                             <div class="flex justify-end pt-4">
-                                <Button type="submit" :disabled="form.processing" class="cursor-pointer">
+                                <Button type="submit" :disabled="form.processing || !canWrite" class="cursor-pointer">
                                     Actualizar Cliente
                                 </Button>
                             </div>
