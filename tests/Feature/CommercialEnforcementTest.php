@@ -204,16 +204,30 @@ class CommercialEnforcementTest extends TestCase
 
     public function test_retroactive_payment_after_recovery_uses_existing_recalculation(): void
     {
+        Carbon::setTestNow('2025-11-04 10:00:00');
         [$tenant, $owner, $account, $loan] = $this->portfolio();
+        app(TenantContext::class)->run($tenant->id, fn () => app(CommercialAccess::class)->run($tenant->id,
+            fn () => $loan->update(['start_date' => '2025-10-14', 'modality' => 'monthly', 'monthly_rate' => 15,
+                'installment_amount' => 8000, 'principal_initial' => 25000, 'principal_outstanding' => 25000,
+                'balance_total' => 25000, 'late_fee_daily_amount' => 100, 'late_fee_grace_period' => 3,
+                'legal_auto_enabled' => true, 'legal_days_overdue_threshold' => 30, 'legal_entry_fee_amount' => 4000])));
         $this->project($tenant, $owner, $account, 'suspended');
-        Carbon::setTestNow(now()->addDays(100));
+        Carbon::setTestNow('2026-02-12 10:00:00');
         $this->project($tenant, $owner, $account, 'active');
         app(CommercialAccrualRecovery::class)->resume($tenant->id);
         app(TenantContext::class)->run($tenant->id, function () use ($loan) {
-            $payment = app(PaymentService::class)->registerPayment($loan->fresh(), now()->subDays(30), 100, 'cash');
-            $this->assertSame('100.00', $payment->amount);
-            $this->assertSame(1, $loan->payments()->count());
+            $service = app(PaymentService::class);
+            $service->registerPayment($loan->fresh(), Carbon::parse('2025-11-14'), 8000, 'cash');
+            $this->assertTrue((bool) $loan->fresh()->legal_status);
+            $payment = $service->registerPayment($loan->fresh(), Carbon::parse('2026-01-12'), 8000, 'cash');
+            $this->assertSame('8000.00', $payment->amount);
+            $this->assertSame('2026-01-12', $payment->paid_at->toDateString());
+            $this->assertSame(2, $loan->payments()->count());
             $this->assertSame(1, $loan->ledgerEntries()->where('payment_id', $payment->id)->where('type', 'payment')->count());
+            $this->assertFalse((bool) $loan->fresh()->legal_status);
+            $this->assertFalse($loan->ledgerEntries()->where('type', 'legal_fee')->get()
+                ->contains(fn ($entry) => data_get($entry->meta, 'reason') === 'legal_entry'));
+            $this->assertGreaterThan(0, $loan->ledgerEntries()->where('type', 'fee_accrual')->count());
         });
         $this->assertNotNull($account->fresh()->reconciliation_required_at);
     }
@@ -404,6 +418,33 @@ class CommercialEnforcementTest extends TestCase
         $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id]);
         $this->get(route('tenants.members'))->assertInertia(fn ($page) =>
             $page->missing('settings.global_late_fee_daily_amount')->where('smsPricing', null));
+    }
+
+    public function test_revoked_member_cannot_dispatch_manual_sms(): void
+    {
+        [$tenant, , , $loan] = $this->portfolio();
+        $sender = User::factory()->create(['password' => null]);
+        TenantMembership::create(['tenant_id' => $tenant->id, 'user_id' => $sender->id, 'role' => 'operator', 'status' => 'revoked']);
+        app(TenantContext::class)->run($tenant->id, function () use ($loan, $sender) {
+            try {
+                app(\App\Services\SmsDispatchService::class)->send($loan->client, 'Synthetic message', $loan, 'manual', $sender);
+                $this->fail('Revoked sender accepted');
+            } catch (CommercialWriteDenied $e) { $this->assertSame('membership_revoked', $e->reason); }
+        });
+        $this->assertDatabaseCount('sms_notifications', 0);
+    }
+
+    public function test_conflicting_suspension_cannot_move_the_historical_cutoff(): void
+    {
+        [$tenant, $owner, $account] = $this->portfolio();
+        $cutoff = now();
+        $this->project($tenant, $owner, $account, 'suspended', $cutoff);
+        Carbon::setTestNow(now()->addHour());
+        $this->project($tenant, $owner, $account, 'suspended', now());
+        $this->assertSame('sync_pending', app(CommercialAccess::class)->decision($tenant->id));
+        $this->assertTrue($account->fresh()->accrual_suspended_at->equalTo($cutoff));
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('tenant_history_snapshots')
+            ->where('tenant_id', $tenant->id)->count());
     }
 
 }
