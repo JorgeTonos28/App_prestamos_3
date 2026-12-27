@@ -3,6 +3,8 @@
 namespace App\Identity;
 
 use App\Models\User;
+use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -17,7 +19,7 @@ class LocalIdentityLinker
 
     public function link(CoreProfile $profile, string $email, #[\SensitiveParameter] string $password): ?User
     {
-        return DB::transaction(function () use ($profile, $email, $password) {
+        return $this->safely(function () use ($profile, $email, $password) {
             if (User::where('caona_user_id', $profile->id)->lockForUpdate()->first()) return null;
             $matches = User::whereRaw('LOWER(email) = ?', [Str::lower(trim($email))])->lockForUpdate()->get();
             $user = $matches->count() === 1 ? $matches->first() : null;
@@ -29,12 +31,12 @@ class LocalIdentityLinker
             // Existing browser sessions cannot pass the federated session middleware after linking.
             $this->audit->record('identity.linked', $user->id, details: ['method' => 'dual_proof']);
             return $user;
-        }, 3);
+        });
     }
 
     public function create(CoreProfile $profile): ?User
     {
-        return DB::transaction(function () use ($profile) {
+        return $this->safely(function () use ($profile) {
             if (User::where('caona_user_id', $profile->id)->lockForUpdate()->exists()
                 || User::whereRaw('LOWER(email) = ?', [$profile->email])->lockForUpdate()->exists()) return null;
 
@@ -43,6 +45,15 @@ class LocalIdentityLinker
                 'password' => null, 'caona_user_id' => $profile->id, 'identity_linked_at' => now()])->save();
             $this->audit->record('identity.created', $user->id, details: ['method' => 'core']);
             return $user;
-        }, 3);
+        });
+    }
+    private function safely(Closure $callback): ?User
+    {
+        try {
+            return DB::transaction($callback, 3);
+        } catch (UniqueConstraintViolationException) {
+            // Concurrent linking or creation must never attach a different identity.
+            return null;
+        }
     }
 }

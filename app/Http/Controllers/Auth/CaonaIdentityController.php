@@ -35,6 +35,7 @@ class CaonaIdentityController extends Controller
         } catch (IdentityFailure) {
             return $this->failed();
         }
+        $request->session()->forget(CaonaIdentityClient::PENDING);
         $request->session()->put(CaonaIdentityClient::FLOW, [
             'state_hash' => hash('sha256', $state),
             'verifier' => encrypt($verifier),

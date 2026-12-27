@@ -174,6 +174,25 @@ class TenantInvitationIdentityTest extends TestCase
         $this->assertDatabaseHas('identity_audit_events', ['event' => 'membership.updated', 'actor_user_id' => $this->owner->id]);
     }
 
+    public function test_only_a_new_invitation_can_restore_a_revoked_membership(): void
+    {
+        $this->tenant->memberships()->create(['user_id' => $this->recipient->id, 'role' => 'operator', 'status' => 'active']);
+        $old = $this->invitation();
+        $this->travel(2)->seconds();
+        $this->asIdentity($this->owner);
+        $this->withTenant($this->tenant)->putJson(route('tenants.members.update', $this->recipient->id),
+            ['role' => 'operator', 'status' => 'revoked'])->assertNoContent();
+        $this->travel(2)->seconds();
+        $oldId = TenantInvitation::where('token_hash', hash('sha256', $old))->value('id');
+        app(TenantInvitations::class)->revoke($this->tenant->id, $this->owner->id, $oldId);
+        $new = $this->invitation('recipient@example.test', 'reader');
+        $this->asIdentity($this->recipient);
+        $this->stage($new);
+        $this->post(route('invitations.respond'), ['action' => 'accept'])->assertRedirect(route('dashboard'));
+        $this->assertDatabaseHas('tenant_memberships', ['tenant_id' => $this->tenant->id,
+            'user_id' => $this->recipient->id, 'role' => 'reader', 'status' => 'active']);
+    }
+
     public function test_owner_cannot_be_removed_and_public_portfolio_creation_stays_disabled(): void
     {
         $this->asIdentity($this->owner);

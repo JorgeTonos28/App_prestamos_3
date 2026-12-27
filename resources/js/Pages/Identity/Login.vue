@@ -15,6 +15,7 @@ const page = usePage()
     <div class="mt-5 space-y-3">
       <a class="block rounded bg-indigo-700 px-4 py-2 text-center text-white" :href="route('identity.start', 'login')">Iniciar sesión con Caona</a>
       <a class="block rounded border px-4 py-2 text-center" :href="route('identity.start', 'register')">Crear cuenta en Caona</a>
+      <a class="block text-center text-sm underline" :href="route('identity.start', 'switch')">Usar otra cuenta</a>
       <a class="block text-center text-sm underline" :href="route('identity.start', 'recover')">Recuperar contraseña</a>
       <a v-if="googleEnabled" class="block text-center text-sm underline" :href="route('identity.start', 'google')">Continuar con Google</a>
     </div>
