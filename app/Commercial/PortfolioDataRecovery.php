@@ -31,10 +31,25 @@ class PortfolioDataRecovery
         abort_unless(preg_match('/^[A-Za-z0-9._-]{3,120}$/D', $value), 422);
     }
 
+    // Full exports require a current security decision. Refresh outside the transaction.
+    private function verify(int $tenant, bool $refresh = true): void
+    {
+        abort_unless(config('commercial.enabled') === true, 403);
+        if ($refresh) {
+            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->first();
+            if ($account && !app(CommercialPolicy::class)->fresh($account)) {
+                app(WorkspaceCommercialService::class)->refreshOperationalProjection(Tenant::findOrFail($tenant));
+            }
+        }
+        $mode = app(CommercialAccess::class)->decision($tenant, false);
+        abort_unless(in_array($mode, ['suspended', 'archived', 'reactivating'], true), 403);
+    }
+
     private function lockTenant(int $tenant): void
     {
         abort_unless(config('commercial.enabled') === true, 403);
         $row = Tenant::whereKey($tenant)->lockForUpdate()->firstOrFail();
+        $this->verify($tenant, false);
         $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
         abort_unless($row->status === 'active' && $account->state !== 'blocked'
             && $account->policy_state !== 'blocked' && $account->accrual_suspended_at, 403);
@@ -52,6 +67,7 @@ class PortfolioDataRecovery
     {
         $this->reference($reference);
         abort_unless(in_array($purpose, ['portability','termination','support'], true), 422);
+        $this->verify($tenant);
         return DB::transaction(function () use ($tenant, $owner, $reference, $purpose) {
             $this->lockTenant($tenant);
             $this->owner($tenant, $owner);
@@ -71,6 +87,9 @@ class PortfolioDataRecovery
     public function approve(string $id, User $operator, string $reference): void
     {
         $this->reference($reference);
+        abort_unless($operator->isFederated() && PlatformOperator::where('user_id', $operator->id)
+            ->where('active', true)->exists(), 403);
+        $this->verify((int) PortfolioDataRecoveryRequest::findOrFail($id)->tenant_id);
         DB::transaction(function () use ($id, $operator, $reference) {
             abort_unless($operator->isFederated() && PlatformOperator::where('user_id', $operator->id)
                 ->where('active', true)->exists(), 403);
@@ -89,6 +108,7 @@ class PortfolioDataRecovery
 
     public function consume(int $tenant, string $id, User $owner): void
     {
+        $this->verify($tenant);
         DB::transaction(function () use ($tenant, $id, $owner) {
             $this->lockTenant($tenant);
             $this->owner($tenant, $owner);
@@ -104,8 +124,10 @@ class PortfolioDataRecovery
     // Called only after consume(). Stream a consistent tenant-scoped database read and bounded file chunks.
     public function stream(int $tenant, int $owner, string $requestId): void
     {
+        $this->verify($tenant);
         app(TenantContext::class)->run($tenant, function () use ($tenant, $owner, $requestId) {
             DB::transaction(function () use ($tenant, $owner, $requestId) {
+                $this->verify($tenant, false);
                 $row = Tenant::findOrFail($tenant);
                 $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
                 abort_unless($row->status === 'active' && $account->state !== 'blocked'
