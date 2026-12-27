@@ -17,9 +17,11 @@ class TenantInvitations
     public function create(int $tenantId, int $actorId, string $email, string $role): string
     {
         abort_unless(in_array($role, self::ROLES, true), 422);
+        app(\App\Commercial\CommercialAccess::class)->assertWritable($tenantId);
         $email = Str::lower(trim($email));
         return DB::transaction(function () use ($tenantId, $actorId, $email, $role) {
             $this->lockOwner($tenantId, $actorId);
+            app(\App\Commercial\CommercialAccess::class)->assertWritable($tenantId);
             $this->expire($tenantId);
             abort_if(TenantInvitation::where('tenant_id', $tenantId)->where('email', $email)->where('status', 'pending')->exists(), 409, 'Ya existe una invitaciÃ³n pendiente.');
             $token = bin2hex(random_bytes(32));
@@ -47,6 +49,7 @@ class TenantInvitations
             $user = \App\Models\User::whereKey($userId)->where('caona_user_id', $profile->id)->first();
             if (!$user || !$user->isFederated()) return null;
             if ($accept) {
+                app(\App\Commercial\CommercialAccess::class)->assertWritable((int) $tenant->id);
                 $membership = TenantMembership::where('tenant_id', $tenant->id)->where('user_id', $userId)->lockForUpdate()->first();
                 if ($membership && ($membership->status === 'active'
                     || !$membership->updated_at || !$invitation->created_at

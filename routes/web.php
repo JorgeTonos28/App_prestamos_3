@@ -72,3 +72,12 @@ Route::get('/administracion/comercial', [\App\Http\Controllers\PlatformCommercia
     ->middleware(['auth', 'identity.session'])->name('platform.commercial');
 Route::post('/administracion/comercial/{tenant}/conciliar', [\App\Http\Controllers\PlatformCommercialController::class, 'reconcile'])
     ->middleware(['auth', 'identity.session', 'throttle:10,1'])->name('platform.commercial.reconcile');
+
+Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
+    Route::get('/cartera/estado', [\App\Http\Controllers\PortfolioStatusController::class, 'show'])->name('portfolio.status');
+    Route::post('/cartera/conciliacion/confirmar', [\App\Http\Controllers\PortfolioStatusController::class, 'confirm'])->name('portfolio.reconciliation.confirm');
+    Route::get('/historial/{kind}/exportar', [\App\Http\Controllers\PortfolioHistoryController::class, 'export'])->name('history.export');
+    Route::get('/historial/contratos/{id}', [\App\Http\Controllers\PortfolioHistoryController::class, 'contract'])->whereNumber('id')->name('history.contract');
+    Route::get('/historial/{kind}/{id}', [\App\Http\Controllers\PortfolioHistoryController::class, 'show'])->whereNumber('id')->name('history.show');
+    Route::get('/historial/{kind}', [\App\Http\Controllers\PortfolioHistoryController::class, 'index'])->name('history.index');
+});
