@@ -44,6 +44,7 @@ class TenantCapabilities
         'invitations.store' => 'members.manage', 'invitations.revoke' => 'members.manage',
         'tenant.assets.show' => 'assets.view',
         'profile.edit' => 'profile.self', 'profile.update' => 'profile.self', 'profile.destroy' => 'profile.self',
+        'portfolio.recovery.request' => 'commercial.manage', 'portfolio.recovery.download' => 'commercial.manage',
         'portfolio.status' => 'profile.self', 'portfolio.reconciliation.confirm' => 'commercial.manage',
         'history.index' => 'loans.view', 'history.show' => 'loans.view', 'history.export' => 'exports.download',
         'history.contract' => 'exports.download',

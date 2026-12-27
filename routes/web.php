@@ -68,12 +68,18 @@ Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->gr
     Route::post('/cartera/membresia/transferir', [\App\Http\Controllers\CommercialController::class, 'transfer'])->name('commercial.transfer');
     Route::post('/cartera/membresia/conciliar', [\App\Http\Controllers\CommercialController::class, 'reconcile'])->name('commercial.reconcile');
 });
+Route::post('/administracion/recuperaciones/{id}/aprobar', [\App\Http\Controllers\PortfolioDataRecoveryController::class, 'approve'])
+    ->middleware(['auth', 'identity.session', 'throttle:10,1'])->whereUlid('id')->name('platform.recovery.approve');
 Route::get('/administracion/comercial', [\App\Http\Controllers\PlatformCommercialController::class, 'index'])
     ->middleware(['auth', 'identity.session'])->name('platform.commercial');
 Route::post('/administracion/comercial/{tenant}/conciliar', [\App\Http\Controllers\PlatformCommercialController::class, 'reconcile'])
     ->middleware(['auth', 'identity.session', 'throttle:10,1'])->name('platform.commercial.reconcile');
 
 Route::middleware(['auth', 'identity.session', 'tenant', 'tenant.resource'])->group(function () {
+    Route::post('/cartera/recuperacion', [\App\Http\Controllers\PortfolioDataRecoveryController::class, 'request'])
+        ->middleware('throttle:5,1')->name('portfolio.recovery.request');
+    Route::post('/cartera/recuperacion/{id}/descargar', [\App\Http\Controllers\PortfolioDataRecoveryController::class, 'download'])
+        ->whereUlid('id')->name('portfolio.recovery.download');
     Route::get('/cartera/estado', [\App\Http\Controllers\PortfolioStatusController::class, 'show'])->name('portfolio.status');
     Route::post('/cartera/conciliacion/confirmar', [\App\Http\Controllers\PortfolioStatusController::class, 'confirm'])->name('portfolio.reconciliation.confirm');
     Route::get('/historial/{kind}/exportar', [\App\Http\Controllers\PortfolioHistoryController::class, 'export'])->name('history.export');

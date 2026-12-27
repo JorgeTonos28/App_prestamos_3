@@ -21,11 +21,19 @@ class PortfolioStatusController extends Controller
         abort_if($mode === 'blocked', 403);
         request()->attributes->set('commercial_state', $mode);
         $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->first();
+        $requests = $account && (int) $account->owner_user_id === (int) request()->user()->id
+            && $account->accrual_suspended_at
+            ? \App\Models\PortfolioDataRecoveryRequest::where('tenant_id', $tenant)->where('owner_user_id', request()->user()->id)
+                ->where('expires_at', '>', now())->whereIn('state', ['pending','approved'])
+                ->get(['id','state','expires_at','purpose']) : [];
         return Inertia::render('Commercial/Status', [
             'mode' => $mode, 'coveredUntil' => $account?->covered_until?->toIso8601String(),
             'graceUntil' => $account?->grace_until?->toIso8601String(),
             'cutoff' => $account?->accrual_suspended_at?->toIso8601String(),
-            'reconciliationPending' => $account?->reconciliation_required_at && !$account->reconciliation_confirmed_at,
+            'canRequestRecovery' => (bool) ($account && $account->accrual_suspended_at
+                && (int) $account->owner_user_id === (int) request()->user()->id
+                && request()->attributes->get('tenant_role') === 'owner' && $mode !== 'blocked'),
+            'recoveryRequests' => $requests, 'reconciliationPending' => $account?->reconciliation_required_at && !$account->reconciliation_confirmed_at,
         ]);
     }
 
