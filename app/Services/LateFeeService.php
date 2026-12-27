@@ -19,6 +19,12 @@ class LateFeeService
 
     public function checkAndAccrueLateFees(Loan $loan, Carbon $date, ?int $triggeredByPaymentId = null, bool $isCutoffCalculation = false): array
     {
+        return app(\App\Commercial\CommercialAccess::class)->loan($loan,
+            fn (Loan $locked) => $this->accrueLocked($locked, $date, $triggeredByPaymentId, $isCutoffCalculation));
+    }
+
+    private function accrueLocked(Loan $loan, Carbon $date, ?int $triggeredByPaymentId, bool $isCutoffCalculation): array
+    {
         $pending = $this->calculatePendingLateFees($loan, $date);
 
         if (($pending['days'] ?? 0) === 0 || (float) ($pending['amount'] ?? 0) <= 0) {

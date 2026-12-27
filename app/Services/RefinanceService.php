@@ -28,8 +28,14 @@ class RefinanceService
      */
     public function refinance(Client $client, array $oldLoanIds, array $newLoanData): Loan
     {
+        return app(\App\Commercial\CommercialAccess::class)->run((int) $client->tenant_id,
+            fn () => $this->refinanceLocked($client, $oldLoanIds, $newLoanData));
+    }
+
+    private function refinanceLocked(Client $client, array $oldLoanIds, array $newLoanData): Loan
+    {
         return DB::transaction(function () use ($client, $oldLoanIds, $newLoanData) {
-            $oldLoans = Loan::whereIn('id', $oldLoanIds)->where('client_id', $client->id)->where('status', 'active')->get();
+            $oldLoans = Loan::whereIn('id', $oldLoanIds)->where('client_id', $client->id)->where('status', 'active')->lockForUpdate()->get();
             $totalPayoff = 0;
             $payoffAmounts = [];
             $refinanceDate = Carbon::parse($newLoanData['start_date'] ?? now());
