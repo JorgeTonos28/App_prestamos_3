@@ -9,6 +9,7 @@
     <source><include><directory>app</directory></include></source>
     <php>
         <env name="APP_ENV" value="testing" force="true"/>
+        <env name="PRESTO_CAONA_ENABLED" value="false" force="true"/>
         <env name="APP_KEY" value="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" force="true"/>
         <env name="PRESTO_ISOLATED_MARIADB" value="1" force="true"/>
         <env name="TENANCY_ENABLED" value="false" force="true"/>
