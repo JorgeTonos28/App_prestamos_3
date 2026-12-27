@@ -16,6 +16,10 @@ class TenantCommercialAccount extends Model
             'covered_until' => 'immutable_datetime',
             'verified_at' => 'immutable_datetime',
             'valid_until' => 'immutable_datetime',
+            'accrual_suspended_at' => 'immutable_datetime',
+            'accrual_resume_requested_at' => 'immutable_datetime',
+            'accrual_resume_cursor' => 'integer',
+            'accrual_resumed_at' => 'immutable_datetime',
         ];
     }
 }
