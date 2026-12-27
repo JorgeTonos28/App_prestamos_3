@@ -12,7 +12,7 @@ class LegalContractRenderer
     {
         $loan->loadMissing('client');
         $template = Setting::where('key', 'legal_contract_template')->value('value')
-            ?: "CONTRATO DE PRÉSTAMO\n\nCliente: {client_name}\nCédula: {client_national_id}\nDirección: {client_address}\nTeléfono: {client_phone}\n\nPréstamo: {loan_code}\nFecha de inicio: {loan_start_date}\nMonto principal: {loan_amount}\nGastos legales: {legal_fee_amount}\n\nFecha de generación: {today_date}\n";
+            ?: "CONTRATO DE PRÃ‰STAMO\n\nCliente: {client_name}\nCÃ©dula: {client_national_id}\nDirecciÃ³n: {client_address}\nTelÃ©fono: {client_phone}\n\nPrÃ©stamo: {loan_code}\nFecha de inicio: {loan_start_date}\nMonto principal: {loan_amount}\nGastos legales: {legal_fee_amount}\n\nFecha de generaciÃ³n: {today_date}\n";
         $client = $loan->client;
         $replacements = [
             '{client_name}' => trim($client->first_name . ' ' . $client->last_name),
