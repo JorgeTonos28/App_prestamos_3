@@ -6,7 +6,6 @@ use App\Models\Client;
 use App\Models\Loan;
 use App\Models\LoanLedgerEntry;
 use App\Models\Payment;
-use App\Models\Setting;
 use App\Models\TenantCommercialAccount;
 use App\Services\ArrearsCalculator;
 use App\Tenancy\TenantContext;
@@ -47,23 +46,12 @@ class HistoricalPortfolio
             $this->copy($id, 'clients', Client::withTrashed()->orderBy('id')->cursor());
             $this->copy($id, 'payments', Payment::orderBy('id')->cursor());
             $this->copy($id, 'ledger', LoanLedgerEntry::orderBy('id')->cursor());
-            $template = Setting::where('key', 'legal_contract_template')->value('value')
-                ?: "CONTRATO DE PRÉSTAMO\nCliente: {client_name}\nDocumento: {client_national_id}\nPréstamo: {loan_code}\nMonto: {loan_amount}\nFecha: {today_date}\n";
             foreach (Loan::with('client')->orderBy('id')->cursor() as $loan) {
                 $data = $this->fields('loans', $loan);
                 $data['arrears'] = app(ArrearsCalculator::class)->calculate($loan, Carbon::parse($cutoff));
                 $this->insert($id, 'loans', $loan->id, $data);
                 if ($loan->client) {
-                    $client = $loan->client;
-                    $content = strtr($template, [
-                        '{client_name}' => trim($client->first_name.' '.$client->last_name),
-                        '{client_national_id}' => $client->national_id, '{client_address}' => $client->address ?? 'N/A',
-                        '{client_phone}' => $client->phone ?? 'N/A', '{client_email}' => $client->email ?? 'N/A',
-                        '{loan_code}' => $loan->code, '{loan_start_date}' => $loan->start_date?->format('Y-m-d') ?? '',
-                        '{loan_amount}' => number_format((float) $loan->principal_initial, 2),
-                        '{legal_fee_amount}' => number_format((float) $loan->legal_fee_amount, 2),
-                        '{today_date}' => $cutoff->format('Y-m-d'),
-                    ]);
+                    $content = app(\App\Services\LegalContractRenderer::class)->render($loan, $cutoff);
                     $this->insert($id, 'contracts', $loan->id, ['id' => $loan->id, 'content' => $content]);
                 }
             }
