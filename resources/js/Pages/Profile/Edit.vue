@@ -6,6 +6,8 @@ import UpdateProfileInformationForm from './Partials/UpdateProfileInformationFor
 import { Head } from '@inertiajs/vue3';
 
 defineProps({
+    federated: Boolean,
+    coreProfileUrl: String,
     mustVerifyEmail: {
         type: Boolean,
     },
@@ -27,6 +29,11 @@ defineProps({
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+                <div v-if="federated" class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+                    <p>Tu perfil y seguridad se administran en Caona.</p>
+                    <a :href="coreProfileUrl" class="mt-3 inline-block underline">Abrir perfil de Caona</a>
+                </div>
+                <template v-else>
                 <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
                     <UpdateProfileInformationForm
                         :must-verify-email="mustVerifyEmail"
@@ -42,6 +49,7 @@ defineProps({
                 <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
                     <DeleteUserForm class="max-w-xl" />
                 </div>
+                </template>
             </div>
         </div>
     </AuthenticatedLayout>

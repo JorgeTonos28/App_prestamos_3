@@ -20,6 +20,8 @@ class ProfileController extends Controller
     {
         return Inertia::render('Profile/Edit', [
             'federated' => (bool) $request->user()->isFederated(),
+            'coreProfileUrl' => $request->user()->isFederated()
+                ? app(\App\Identity\CaonaIdentityClient::class)->configuration()['origin'].'/profile' : null,
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
         ]);
