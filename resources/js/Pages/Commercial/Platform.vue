@@ -11,7 +11,7 @@ defineProps({ accounts: Object, tenants: Object, owners: Object, events: Array }
         <thead><tr><th>Cartera</th><th>Propietario comercial</th><th>Cuenta Core</th><th>Estado</th><th>Cobertura</th><th>Sincronización</th></tr></thead>
         <tbody>
           <tr v-for="a in accounts.data" :key="a.id" class="border-t">
-            <td>{{ tenants[a.tenant_id] }}</td><td>{{ owners[a.owner_user_id] }}</td><td>{{ a.core_account_id || 'Pendiente' }}</td>
+            <td>{{ tenants[a.tenant_id] }}</td><td>{{ owners[a.tenant_id]?.join(', ') || '—' }}</td><td>{{ a.core_account_id || 'Pendiente' }}</td>
             <td>{{ a.state }}</td><td>{{ a.covered_until || '—' }}</td>
             <td>{{ a.last_error || (a.verified_at ? 'Verificado '+a.verified_at : 'Pendiente') }}</td>
           </tr>
