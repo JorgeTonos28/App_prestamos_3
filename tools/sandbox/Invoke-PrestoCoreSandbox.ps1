@@ -140,7 +140,7 @@ try {
         } else { throw 'La conciliación requiere revisión de los manifiestos protegidos.' }
     } elseif ($Lifecycle) {
         # Only a fixed vocabulary may leave the protected child process.
-        $allowed = @('bootstrap', 'migration', 'catalog', 'catalog_publish', 'workspace', 'checkout', 'checkout_retry', 'hosted_checkout', 'hosted_confirm', 'portal', 'clock', 'subscription', 'manual_coverage', 'manual_checkout', 'signed_event', 'event_lookup', 'event_handler', 'event_projection', 'event_manual', 'duplicate_event', 'cancellation', 'deferred_charge', 'deferred_sync', 'deferred_paid', 'deferred_status', 'renewal', 'failed_payment', 'reactivation', 'cleanup', 'cleanup_subscription', 'cleanup_customer', 'cleanup_clock')
+        $allowed = @('bootstrap', 'migration', 'catalog', 'catalog_publish', 'workspace', 'checkout', 'checkout_retry', 'hosted_checkout', 'hosted_confirm', 'portal', 'clock', 'subscription', 'manual_coverage', 'manual_checkout', 'signed_event', 'event_lookup', 'event_handler', 'event_projection', 'event_manual', 'duplicate_event', 'cancellation', 'deferred_charge', 'deferred_sync', 'deferred_paid', 'deferred_status', 'renewal', 'failed_payment', 'failed_renewal_grace', 'reactivation', 'cleanup', 'cleanup_subscription', 'cleanup_customer', 'cleanup_clock')
         $allowed += @(10..29 | ForEach-Object { "hosted_$_" })
         $allowed += @('hosted_expired', 'hosted_open', 'hosted_unpaid', 'hosted_observe', 'hosted_sync', 'hosted_status')
         foreach ($action in @('checkout', 'checkout_retry', 'portal')) {

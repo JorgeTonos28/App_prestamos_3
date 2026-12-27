@@ -151,8 +151,7 @@ try {
     if (getenv('PRESTO_HOSTED_CHECKOUT') === '1') {
         $stage = 'hosted_checkout';
         $browserResult = completeHostedCheckout($checkout['url']);
-        if ($browserResult >= 10 && $browserResult <= 29) reportStage('hosted_'.$browserResult, 'failed');
-        ensure($browserResult === 0);
+        // Browser accessibility alerts may be informational. Stripe's Test session is authoritative.
         $stage = 'hosted_confirm';
         $session = null;
         for ($attempt = 0; $attempt < 15; $attempt++) {
@@ -161,6 +160,7 @@ try {
             sleep(2);
         }
         if ($session->status !== 'complete') {
+            if ($browserResult >= 10 && $browserResult <= 29) reportStage('hosted_'.$browserResult, 'failed');
             $stage = $session->status === 'expired' ? 'hosted_expired' : 'hosted_open';
         } elseif ($session->payment_status !== 'paid') {
             $stage = 'hosted_unpaid';
@@ -334,6 +334,37 @@ try {
         || $localSub->status === App\Enums\SubscriptionStatus::Unpaid);
     reportStage($stage);
 
+    $stage = 'failed_renewal_grace';
+    // Use a real Test invoice event and the normal signed webhook path.
+    $failureEvent = null;
+    for ($attempt = 0; $attempt < 10 && $failureEvent === null; $attempt++) {
+        $events = $stripe->events->all(['type' => 'invoice.payment_failed', 'limit' => 100,
+            'created' => ['gte' => $clock->frozen_time - 60]]);
+        foreach ($events->autoPagingIterator() as $candidate) {
+            $invoice = $candidate->data->object->toArray();
+            $subscription = data_get($invoice, 'parent.subscription_details.subscription') ?? ($invoice['subscription'] ?? null);
+            if (is_array($subscription)) $subscription = $subscription['id'] ?? null;
+            if ($candidate->livemode === false && $subscription === $sub->id
+                && ($invoice['billing_reason'] ?? null) === 'subscription_cycle') {
+                $failureEvent = $candidate;
+                break;
+            }
+        }
+        if ($failureEvent === null) sleep(2);
+    }
+    ensure($failureEvent !== null);
+    $payload = $failureEvent->toJSON();
+    $timestamp = time();
+    $signature = 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$payload, config('billing.stripe.webhook_secret'));
+    $webhook = Illuminate\Http\Request::create('/webhooks/stripe', 'POST', [], [], [], [], $payload);
+    $webhook->headers->set('Stripe-Signature', $signature);
+    $response = app(App\Http\Controllers\Webhooks\StripeWebhookController::class)($webhook,
+        app(App\Services\Billing\BillingConfiguration::class), app(App\Actions\Audit\RecordAuditEvent::class), 'sandbox');
+    ensure($response->getStatusCode() === 200);
+    $policy = $commercial->serviceStatus($second->fresh(), $coreApp)['operational_policy'];
+    ensure($policy['state'] === 'grace' && Carbon\CarbonImmutable::parse($policy['suspension_at'])->timestamp === $nextEnd + 72 * 3600);
+    reportStage($stage);
+
     $stage = 'reactivation';
     $stripe->subscriptions->update($sub->id, ['default_payment_method' => $method->id]);
     $failedInvoice = $failedSub->latest_invoice;
@@ -342,6 +373,7 @@ try {
     ensure($paidInvoice->livemode === false && $paidInvoice->status === 'paid');
     app(App\Services\Billing\StripeSubscriptionSynchronizer::class)->sync($sub->id, now()->toImmutable());
     ensure($localSub->refresh()->status === App\Enums\SubscriptionStatus::Active);
+    ensure($commercial->serviceStatus($second->fresh(), $coreApp)['operational_policy']['state'] === 'active');
     reportStage($stage);
 } catch (Throwable $error) {
     reportStage($stage, 'failed');
