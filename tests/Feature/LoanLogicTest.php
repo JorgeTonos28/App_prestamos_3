@@ -10,6 +10,7 @@ use App\Services\ArrearsCalculator;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 class LoanLogicTest extends TestCase
@@ -23,7 +24,7 @@ class LoanLogicTest extends TestCase
         $this->user = User::factory()->create();
     }
 
-    /** @test */
+    #[Test]
     public function arrears_calculator_respects_start_of_day_for_overdue()
     {
         // Scenario: Loan created with start date TODAY.
@@ -54,7 +55,7 @@ class LoanLogicTest extends TestCase
         $this->assertEquals(0, $arrears['count'], 'Loan starting today should have 0 arrears.');
     }
 
-    /** @test */
+    #[Test]
     public function arrears_calculator_counts_past_due_correctly()
     {
         // Scenario: Loan start date 2 months ago. Modality Monthly.
@@ -96,7 +97,7 @@ class LoanLogicTest extends TestCase
         $this->assertEquals(1, $arrears['count']);
     }
 
-    /** @test */
+    #[Test]
     public function amortization_service_generates_schedule()
     {
         $service = new AmortizationService();
@@ -123,7 +124,7 @@ class LoanLogicTest extends TestCase
         $this->assertEquals(9500, $firstRow['balance']);
     }
 
-    /** @test */
+    #[Test]
     public function arrears_calculator_respects_as_of_cutoff_for_payments()
     {
         $client = Client::factory()->create();
@@ -162,7 +163,7 @@ class LoanLogicTest extends TestCase
         $this->assertSame(14, (int) $arrears['days']);
     }
 
-    /** @test */
+    #[Test]
     public function arrears_calculator_uses_installment_net_paid_without_fees()
     {
         $client = Client::factory()->create();
@@ -206,7 +207,7 @@ class LoanLogicTest extends TestCase
         $this->assertNull($arrears['first_unpaid_date']);
     }
 
-    /** @test */
+    #[Test]
     public function arrears_calculator_treats_interest_only_payment_as_current()
     {
         $client = Client::factory()->create();
@@ -243,7 +244,7 @@ class LoanLogicTest extends TestCase
         $this->assertNull($arrears['first_unpaid_date']);
     }
 
-    /** @test */
+    #[Test]
     public function arrears_calculator_marks_partial_interest_coverage_as_fractional_overdue()
     {
         $client = Client::factory()->create();
