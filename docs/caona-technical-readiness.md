@@ -1,5 +1,7 @@
 # Presto — preparación técnica previa a Fase 6
 
+> La [validación temporal en PremiumHosting](caona-hosting-external-test-2026-12-28.md) actualiza el estado de OAuth, Checkout y webhooks de este informe. Los recursos temporales se retiraron al cerrar el ensayo.
+
 Fecha de verificación 2026-12-28. Referencia principal [preparación de Fase 5](caona-phase-5-readiness.md). Este ciclo no autoriza migración real, corte, despliegue ni cambios de producción.
 
 ## Referencias y estado
