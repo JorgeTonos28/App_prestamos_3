@@ -14,7 +14,10 @@ storage
 bootstrap/cache/*
 public/storage
 public/hot
-docs
+docs/*
+!docs/reference-static
+docs/reference-static/*
+!docs/reference-static/styles.css
 tests
 tools
 scripts
