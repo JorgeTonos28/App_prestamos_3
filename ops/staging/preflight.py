@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 import sys
 
 CORE = "https://core-staging.caonalabs.com"
@@ -41,6 +42,24 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def verify_images(compose, inspect=None):
+    if inspect is None:
+        def inspect(reference):
+            template = '{"id":{{json .Id}},"labels":{{json .Config.Labels}}}'
+            result = subprocess.run(["docker", "image", "inspect", "--format", template, reference],
+                                    check=True, capture_output=True, text=True, timeout=30)
+            return json.loads(result.stdout)
+
+    for kind in ("core", "presto"):
+        reference = compose[kind.upper() + "_IMAGE"]
+        image = inspect(reference)
+        labels = image.get("labels") or {}
+        require(labels.get("com.caona.app") == kind and labels.get("org.opencontainers.image.revision")
+                == compose[kind.upper() + "_SOURCE_SHA"], "Image provenance mismatch")
+        if reference.startswith("sha256:"):
+            require(image.get("id") == reference, "Image content ID mismatch")
+
+
 def validate(directory, bootstrap=False):
     require(not directory.is_symlink(), "Linked configuration directory is forbidden")
     directory = directory.resolve()
@@ -50,7 +69,9 @@ def validate(directory, bootstrap=False):
     require(Path(compose.get("STAGING_CONFIG_DIR", "")).resolve() == directory, "Configuration directory mismatch")
     require(re.fullmatch(r"caona-presto-staging(?:-[a-z0-9-]+)?", compose.get("STAGING_PROJECT", "")), "Invalid project name")
     for key in ("CORE_IMAGE", "PRESTO_IMAGE"):
-        require(re.fullmatch(r"[a-z0-9./:_-]+@sha256:[0-9a-f]{64}", compose.get(key, "")), "Immutable image digest required")
+        require(re.fullmatch(r"(?:[a-z0-9./:_-]+@)?sha256:[0-9a-f]{64}", compose.get(key, "")), "Immutable image digest required")
+    for key in ("CORE_SOURCE_SHA", "PRESTO_SOURCE_SHA"):
+        require(re.fullmatch(r"[0-9a-f]{40}", compose.get(key, "")), "Exact source revision required")
     require(re.fullmatch(r"[^@\s]+@[^@\s]+", compose.get("ACME_EMAIL", "")), "Certificate contact required")
     try:
         networks = [ipaddress.ip_network(x, strict=False) for x in compose.get("STAGING_ALLOWED_CIDRS", "").split()]
@@ -113,10 +134,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-dir", type=Path, required=True)
     parser.add_argument("--bootstrap", action="store_true", help="Allow not-yet-provisioned OAuth and webhook secrets")
+    parser.add_argument("--verify-images", action="store_true", help="Check local image IDs and source labels without pulling")
     args = parser.parse_args()
     try:
         validate(args.config_dir, args.bootstrap)
-    except (ValueError, OSError, KeyError, AttributeError) as error:
+        if args.verify_images:
+            verify_images(dotenv(args.config_dir / "compose.env"))
+    except (ValueError, OSError, KeyError, AttributeError, subprocess.SubprocessError):
         print("Staging preflight failed. Check the private configuration against the runbook.", file=sys.stderr)
         sys.exit(1)
     print("Staging configuration passed offline checks. Provider identity still requires verification.")

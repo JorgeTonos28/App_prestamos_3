@@ -29,14 +29,16 @@ RUN set -eu; case "$APP_KIND" in core|presto) ;; *) exit 1 ;; esac; \
     composer install --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress; \
     php artisan package:discover --no-interaction; \
     if [ "$APP_KIND" = core ]; then php artisan wayfinder:generate --with-form --no-interaction; fi; \
-    npm ci --no-audit --no-fund; npm run build; \
+    npm ci --no-audit --no-fund; \
+    if [ "$APP_KIND" = core ]; then CAONA_SKIP_REMOTE_FONTS=true npm run build; else npm run build; fi; \
     composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins --optimize-autoloader --no-progress; \
     rm -f bootstrap/cache/*.php; php artisan package:discover --no-interaction; \
     rm -rf node_modules
 
 FROM php-base AS runtime
+ARG APP_KIND
 ARG SOURCE_SHA
-LABEL org.opencontainers.image.revision=$SOURCE_SHA
+LABEL org.opencontainers.image.revision=$SOURCE_SHA com.caona.app=$APP_KIND
 WORKDIR /var/www/html
 COPY --from=build /var/www/html /var/www/html
 RUN a2enmod rewrite headers \

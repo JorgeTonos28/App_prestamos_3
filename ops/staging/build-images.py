@@ -46,7 +46,9 @@ def main():
             run("docker", "build", "--platform", "linux/amd64", "--file", str(dockerfile),
                 "--build-arg", f"APP_KIND={kind}", "--build-arg", f"SOURCE_SHA={sha}",
                 "--tag", f"caona-staging/{kind}:{sha}", str(context))
-            print(f"Built local {kind} image for {sha}", flush=True)
+            image_id = run("docker", "image", "inspect", "--format", "{{.Id}}",
+                           f"caona-staging/{kind}:{sha}", capture_output=True, text=True).stdout.strip()
+            print(f"Built local {kind} image {image_id} for {sha}", flush=True)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ name: ${STAGING_PROJECT:?Set an isolated staging project name}
 
 x-core: &core
   image: ${CORE_IMAGE:?Set an immutable Core image reference}
+  pull_policy: never
   env_file: ${STAGING_CONFIG_DIR:?Set the private configuration directory}/core.env
   environment: &core-env
     APP_ENV: staging
@@ -26,6 +27,7 @@ x-core: &core
 
 x-presto: &presto
   image: ${PRESTO_IMAGE:?Set an immutable Presto image reference}
+  pull_policy: never
   env_file: ${STAGING_CONFIG_DIR:?Set the private configuration directory}/presto.env
   environment: &presto-env
     APP_ENV: staging

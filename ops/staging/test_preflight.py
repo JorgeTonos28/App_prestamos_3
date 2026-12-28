@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from preflight import validate
+from preflight import validate, verify_images
 
 
 class PreflightTest(unittest.TestCase):
@@ -21,6 +21,7 @@ class PreflightTest(unittest.TestCase):
             self.values[name] = dict(line.split("=", 1) for line in lines if "=" in line)
         self.values["compose"].update(STAGING_CONFIG_DIR=str(self.root), CORE_IMAGE="example/core@sha256:" + "a" * 64,
                                       PRESTO_IMAGE="example/presto@sha256:" + "b" * 64,
+                                      CORE_SOURCE_SHA="c" * 40, PRESTO_SOURCE_SHA="d" * 40,
                                       ACME_EMAIL="operator@example.test", STAGING_ALLOWED_CIDRS="127.0.0.1/32")
         self.values["core"].update(APP_KEY="base64:" + base64.b64encode(b"a" * 32).decode(),
                                    DB_PASSWORD="a" * 32, PRESTO_WORKSPACE_PROOF_KEY="p" * 43,
@@ -76,6 +77,15 @@ class PreflightTest(unittest.TestCase):
                 validate(self.root)
             self.values[section][key] = old
         self.save()
+
+    def test_image_provenance(self):
+        compose = self.values["compose"]
+        images = {compose["CORE_IMAGE"]: {"labels": {"com.caona.app": "core", "org.opencontainers.image.revision": "c" * 40}},
+                  compose["PRESTO_IMAGE"]: {"labels": {"com.caona.app": "presto", "org.opencontainers.image.revision": "d" * 40}}}
+        verify_images(compose, images.__getitem__)
+        images[compose["PRESTO_IMAGE"]]["labels"]["com.caona.app"] = "core"
+        with self.assertRaises(ValueError):
+            verify_images(compose, images.__getitem__)
 
 
 if __name__ == "__main__":
