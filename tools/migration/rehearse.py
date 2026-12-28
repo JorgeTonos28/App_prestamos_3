@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -89,7 +90,12 @@ class MariaDB:
         self.started = False
 
     def __enter__(self):
-        image = run(["docker", "image", "inspect", "mariadb:11.4", "--format", "{{.Id}}"]).decode().strip()
+        # CI can select a pre-pulled, digest-pinned image. Never pull implicitly.
+        reference = os.environ.get("PRESTO_LAB_MARIADB_IMAGE", "mariadb:11.4")
+        if reference != "mariadb:11.4" and not re.fullmatch(
+                r"mariadb@sha256:[0-9a-f]{64}", reference):
+            raise RuntimeError("Unrecognized MariaDB image reference")
+        image = run(["docker", "image", "inspect", reference, "--format", "{{.Id}}"]).decode().strip()
         self.image = image
         env = os.environ.copy()
         env.update(MARIADB_ROOT_PASSWORD=SYNTHETIC_PASSWORD, MARIADB_ROOT_HOST="%")

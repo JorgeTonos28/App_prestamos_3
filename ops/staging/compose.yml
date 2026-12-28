@@ -1,0 +1,202 @@
+name: ${STAGING_PROJECT:?Set an isolated staging project name}
+
+x-core: &core
+  image: ${CORE_IMAGE:?Set an immutable Core image reference}
+  pull_policy: never
+  env_file: ${STAGING_CONFIG_DIR:?Set the private configuration directory}/core.env
+  environment: &core-env
+    APP_ENV: staging
+    APP_DEBUG: 'false'
+    CAONA_APP_ENVIRONMENT: staging
+    BILLING_LIVE_ENABLED: 'false'
+    BILLING_LIVE_PURCHASES_ENABLED: 'false'
+    CORE_INTERNAL_VAMO_M2M_ENABLED: 'false'
+    CORE_INTERNAL_VAMO_LIVE_M2M_ENABLED: 'false'
+    CORE_VAMO_OWNER_STATUS_ENABLED: 'false'
+    CORE_VAMO_OWNER_STATUS_LIVE_ENABLED: 'false'
+    VAMO_COMMERCIAL_ENABLED: 'false'
+    VAMO_LIVE_ENABLED: 'false'
+    FILESYSTEM_DISK: local
+    AWS_EC2_METADATA_DISABLED: 'true'
+    SESSION_SECURE_COOKIE: 'true'
+    SESSION_HTTP_ONLY: 'true'
+    SESSION_SAME_SITE: lax
+    SESSION_DOMAIN: ''
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: '1025'
+    MAIL_URL: ''
+    MAIL_USERNAME: ''
+    MAIL_PASSWORD: ''
+    MAIL_FROM_ADDRESS: core@caona.test
+  volumes:
+    - core-storage:/var/www/html/storage
+    - core-cache:/var/www/html/bootstrap/cache
+  networks: [core-http, core-db-net, core-egress, mail-net]
+  restart: unless-stopped
+
+x-presto: &presto
+  image: ${PRESTO_IMAGE:?Set an immutable Presto image reference}
+  pull_policy: never
+  env_file: ${STAGING_CONFIG_DIR:?Set the private configuration directory}/presto.env
+  environment: &presto-env
+    APP_ENV: staging
+    APP_DEBUG: 'false'
+    SESSION_SECURE_COOKIE: 'true'
+    SESSION_HTTP_ONLY: 'true'
+    SESSION_SAME_SITE: lax
+    SESSION_DOMAIN: ''
+    LABSMOBILE_ENABLED: 'false'
+    FILESYSTEM_DISK: local
+    AWS_EC2_METADATA_DISABLED: 'true'
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: '1025'
+    MAIL_URL: ''
+    MAIL_USERNAME: ''
+    MAIL_PASSWORD: ''
+    MAIL_FROM_ADDRESS: presto@caona.test
+    PRESTO_LOCAL_PROVISIONING: 'false'
+  volumes:
+    - presto-storage:/var/www/html/storage
+    - presto-cache:/var/www/html/bootstrap/cache
+  networks: [presto-http, presto-db-net, presto-egress, mail-net]
+  restart: unless-stopped
+
+services:
+  mailpit:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    profiles: [runtime]
+    ports: ['127.0.0.1:8025:8025']
+    networks: [mail-net]
+    restart: unless-stopped
+
+  proxy:
+    image: caddy@sha256:b4e3952384eb9524a887633ce65c752dd7c71314d2c2acf98cd5c715aaa534f0
+    profiles: [runtime]
+    environment:
+      CORE_HOST: core-staging.caonalabs.com
+      PRESTO_HOST: presto-staging.caonalabs.com
+      ACME_EMAIL: ${ACME_EMAIL:?Set the approved certificate contact}
+      STAGING_ALLOWED_CIDRS: ${STAGING_ALLOWED_CIDRS:?Set approved operator and application egress CIDRs}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [core-http, presto-http, proxy-egress]
+    restart: unless-stopped
+
+  core-web:
+    <<: *core
+    profiles: [runtime]
+    depends_on:
+      core-db: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'php', '-r', "exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  core-worker:
+    <<: *core
+    profiles: [runtime]
+    user: www-data
+    command: ['php', 'artisan', 'queue:work', '--queue=billing,default', '--sleep=3', '--tries=5', '--timeout=60']
+    depends_on:
+      core-db: { condition: service_healthy }
+
+  core-scheduler:
+    <<: *core
+    profiles: [runtime]
+    user: www-data
+    command: ['php', 'artisan', 'schedule:work']
+    depends_on:
+      core-db: { condition: service_healthy }
+
+  presto-web:
+    <<: *presto
+    profiles: [runtime]
+    depends_on:
+      presto-db: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'php', '-r', "exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  presto-worker:
+    <<: *presto
+    profiles: [runtime]
+    user: www-data
+    command: ['php', 'artisan', 'queue:work', '--queue=default', '--sleep=3', '--tries=3', '--timeout=60']
+    depends_on:
+      presto-db: { condition: service_healthy }
+
+  presto-scheduler:
+    <<: *presto
+    profiles: [runtime]
+    user: www-data
+    command: ['php', 'artisan', 'schedule:work']
+    depends_on:
+      presto-db: { condition: service_healthy }
+
+  core-db:
+    image: mariadb@sha256:2d8656065c956480df99c4ffb304ecf7e351195bff5b46ab8aefaad644dd36dd
+    environment:
+      MARIADB_DATABASE: caona_core_staging
+      MARIADB_USER: caona_core_staging
+      MARIADB_PASSWORD_FILE: /run/secrets/core-db-password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/core-db-root
+    secrets: [core-db-password, core-db-root]
+    volumes: [core-db-data:/var/lib/mysql]
+    networks: [core-db-net]
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  presto-db:
+    image: mariadb@sha256:2d8656065c956480df99c4ffb304ecf7e351195bff5b46ab8aefaad644dd36dd
+    environment:
+      MARIADB_DATABASE: presto_staging
+      MARIADB_USER: presto_staging
+      MARIADB_PASSWORD_FILE: /run/secrets/presto-db-password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/presto-db-root
+    secrets: [presto-db-password, presto-db-root]
+    volumes: [presto-db-data:/var/lib/mysql]
+    networks: [presto-db-net]
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+secrets:
+  core-db-password: { file: '${STAGING_CONFIG_DIR:?}/core-db-password' }
+  core-db-root: { file: '${STAGING_CONFIG_DIR:?}/core-db-root' }
+  presto-db-password: { file: '${STAGING_CONFIG_DIR:?}/presto-db-password' }
+  presto-db-root: { file: '${STAGING_CONFIG_DIR:?}/presto-db-root' }
+
+networks:
+  core-http: { internal: true }
+  presto-http: { internal: true }
+  core-db-net: { internal: true }
+  presto-db-net: { internal: true }
+  core-egress: {}
+  presto-egress: {}
+  proxy-egress: {}
+  mail-net: { internal: true }
+
+volumes:
+  core-storage: {}
+  core-cache: {}
+  core-db-data: {}
+  presto-storage: {}
+  presto-cache: {}
+  presto-db-data: {}
+  caddy-data: {}
+  caddy-config: {}

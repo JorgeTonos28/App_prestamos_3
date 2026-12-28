@@ -1,0 +1,23 @@
+{
+    email {$ACME_EMAIL}
+    admin off
+}
+
+{$CORE_HOST} {
+    @live path /api/webhooks/stripe/live
+    respond @live 404
+    handle /api/webhooks/stripe {
+        reverse_proxy core-web:80
+    }
+    handle {
+        @blocked not remote_ip {$STAGING_ALLOWED_CIDRS}
+        respond @blocked 403
+        reverse_proxy core-web:80
+    }
+}
+
+{$PRESTO_HOST} {
+    @blocked not remote_ip {$STAGING_ALLOWED_CIDRS}
+    respond @blocked 403
+    reverse_proxy presto-web:80
+}
