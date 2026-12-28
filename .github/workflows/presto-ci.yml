@@ -64,6 +64,7 @@ jobs:
         run: |
           php tools/migration/test_minor_units.php
           python -B -m unittest discover -s tools/migration -p 'test_*.py'
+          python -B -m unittest discover -s ops/staging -p 'test_*.py'
       - name: Rehearse backup, restore and reconciliation
         run: python -B tools/migration/rehearse.py --engine both --report-dir "$RUNNER_TEMP/presto-reports"
       - name: Run full SQLite and MariaDB suites
