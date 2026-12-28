@@ -38,7 +38,7 @@ jobs:
       - uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # 2.35.5
         with:
           php-version: '8.4.7'
-          tools: composer:2.8.9
+          tools: composer:2.11.4
           extensions: pdo_sqlite, pdo_mysql, mbstring, intl, gd, zip, bcmath, curl
           coverage: none
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -48,7 +48,10 @@ jobs:
         with:
           python-version: '3.12.10'
       - name: Validate and install locked dependencies
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
         run: |
+          export COMPOSER_HOME="$RUNNER_TEMP/presto-composer"
           composer validate --strict
           composer install --no-interaction --prefer-dist --no-progress
           composer check-platform-reqs
