@@ -13,10 +13,16 @@ import time
 from rehearse import MariaDB, PROJECT, SYNTHETIC_PASSWORD
 
 
+def deprecation_locations(output):
+    # Only the origin line of each deprecation, never messages or triggering stacks.
+    return sorted(set(re.findall(r"(?m)^\d+\) [^\r\n]*?((?:app|tests|config|vendor)/[A-Za-z0-9_./-]+\.php:\d+)",
+                                 output.replace('\\', '/'))))
+
+
 def suite(engine, maria=None):
     with tempfile.TemporaryDirectory(prefix="presto-phase5-regression-") as tmp:
         env = os.environ.copy()
-        env.update(APP_ENV="testing", APP_CONFIG_CACHE=str(Path(tmp) / "unused.php"),
+        env.update(APP_ENV="testing", APP_URL="http://localhost", APP_CONFIG_CACHE=str(Path(tmp) / "unused.php"),
                    APP_KEY="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", DB_URL="", DB_SOCKET="",
                    DB_CONNECTION="sqlite", DB_DATABASE=":memory:", CACHE_STORE="array", SESSION_DRIVER="array",
                    QUEUE_CONNECTION="sync", MAIL_MAILER="array", LABSMOBILE_ENABLED="false")
@@ -41,10 +47,9 @@ def suite(engine, maria=None):
                                 env=env, capture_output=True, timeout=1200, check=False)
         output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
         summary = re.findall(r"(?:OK \([^\r\n]+\)|Tests: [^\r\n]+|Time: [^\r\n]+)", output)
-        # Keep source locations only, never raw exception or deprecation messages.
-        locations = sorted(set(re.findall(r"(?:app|tests|config|vendor)/[A-Za-z0-9_./-]+\.php:\d+", output.replace('\\', '/'))))
         report = {"engine": engine, "exit_code": result.returncode, "seconds": round(time.perf_counter() - started, 3),
-                  "summary": summary, "deprecation_locations": locations, "version": maria.version if maria else "SQLite in-memory"}
+                  "summary": summary, "deprecation_locations": deprecation_locations(output),
+                  "version": maria.version if maria else "SQLite in-memory"}
         if result.returncode:
             raise RuntimeError("PHPUnit failed; rerun the guarded suite for diagnostic details")
         return report
