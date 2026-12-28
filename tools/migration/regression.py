@@ -36,12 +36,15 @@ def suite(engine, maria=None):
                 raise RuntimeError("Disposable MariaDB guard failed")
             config = "phpunit.mariadb.xml"
         started = time.perf_counter()
-        result = subprocess.run([php, "vendor/bin/phpunit", "-c", config, "--bootstrap", "tools/migration/phpunit-guard.php", "--colors=never"], cwd=PROJECT,
+        result = subprocess.run([php, "vendor/bin/phpunit", "-c", config, "--bootstrap", "tools/migration/phpunit-guard.php", "--colors=never",
+                                 "--display-deprecations", "--display-phpunit-deprecations"], cwd=PROJECT,
                                 env=env, capture_output=True, timeout=1200, check=False)
         output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
         summary = re.findall(r"(?:OK \([^\r\n]+\)|Tests: [^\r\n]+|Time: [^\r\n]+)", output)
+        # Keep source locations only, never raw exception or deprecation messages.
+        locations = sorted(set(re.findall(r"(?:app|tests|config|vendor)/[A-Za-z0-9_./-]+\.php:\d+", output.replace('\\', '/'))))
         report = {"engine": engine, "exit_code": result.returncode, "seconds": round(time.perf_counter() - started, 3),
-                  "summary": summary, "version": maria.version if maria else "SQLite in-memory"}
+                  "summary": summary, "deprecation_locations": locations, "version": maria.version if maria else "SQLite in-memory"}
         if result.returncode:
             raise RuntimeError("PHPUnit failed; rerun the guarded suite for diagnostic details")
         return report
