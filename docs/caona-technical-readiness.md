@@ -13,7 +13,7 @@ Fecha de verificación 2026-12-28. Referencia principal [preparación de Fase 5]
 | 1. Ramas y PR | Completado y verificado | Dependencias anteriores comprobadas en GitHub. |
 | 2. CI Presto | Completado y verificado | Workflow de permisos de lectura, acciones y MariaDB fijados por SHA/digest, lockfiles y artefactos sintéticos. [Ejecución de PR](https://github.com/JorgeTonos28/App_prestamos_3/actions/runs/52206443646). |
 | 3. Infraestructura | Pendiente de autorización | Inventario documental y pila local. No se verificó capacidad ni acceso a un host persistente autorizado. |
-| 4. Aislamiento staging | Implementado, pendiente de validación | Compose, imágenes, proxy, preflight, bases y volúmenes separados. Ensayo Docker local aprobado. Falta el host HTTPS persistente. |
+| 4. Aislamiento staging | Implementado, pendiente de validación | Compose, imágenes, proxy, preflight, bases y volúmenes separados. Ensayo Docker local y alta sintética idempotente. Falta el host HTTPS persistente. |
 | 5. OAuth | Implementado, pendiente de validación | Core y Presto reales verificados con TLS local, PKCE, identidad, alta explícita, sesión y logout sintéticos. Cliente y callback HTTPS persistentes pendientes. |
 | 6. Stripe Test | Implementado, pendiente de validación | Cuenta Test autorizada, catálogo y portal comprobados. Contratación directa de prueba y escenarios indicados abajo. Falta verificar el flujo desde Core staging. |
 | 7. Checkout alojado | Pendiente de autorización | Requiere staging público autorizado y sesión humana si Stripe presenta un desafío. Procedimiento en [runbook](../ops/staging/README.md). |
@@ -63,7 +63,9 @@ No se contrataron servicios ni se generaron costos adicionales. El costo futuro 
 
 ## Seguridad y recuperación
 
-El preflight rechaza claves Live, bases compartidas, claves de aplicación repetidas, redes públicas abiertas, imágenes sin digest y configuraciones de cartera incompatibles. La inspección de etiquetas verifica SHA y tipo de aplicación. El proxy no publica la ruta de webhook Live. El contenedor de correo solo se expone en loopback y los procesos no disponen de credenciales SMS. La prueba local usa redes internas sin publicar puertos y destruye únicamente su proyecto aleatorio.
+El preflight rechaza claves Live, bases compartidas, claves de aplicación repetidas, redes públicas abiertas, imágenes sin digest y configuraciones de cartera incompatibles. La inspección de etiquetas verifica SHA y tipo de aplicación. El proxy no publica la ruta de webhook Live. El contenedor de correo solo se expone en loopback y los procesos no disponen de credenciales SMS. La prueba local usa redes internas sin publicar puertos, valida el alta sintética idempotente y comprueba que se eliminan los recursos de su proyecto aleatorio.
+
+Durante el ensayo se detectó que Compose dejaba servicios de perfiles inactivos al limpiar. Se retiraron los proyectos sintéticos identificados y se corrigió el procedimiento para activar todos los perfiles al desmontar y verificar contenedores, redes y volúmenes restantes. La prueba no debe informar éxito si falla la limpieza.
 
 El [runbook](../ops/staging/README.md) explica inicialización, comprobación de catálogo, cliente OAuth, firma de webhooks, Checkout manual y recuperación. Antes de exponer staging se deben probar certificados, cookies seguras, restricciones IP, proxy, firma inválida, reintentos y eventos fuera de orden. Una entrega real de Stripe todavía no está demostrada.
 

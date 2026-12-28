@@ -68,9 +68,26 @@ dc --profile runtime ps
 
 El webhook es `https://core-staging.caonalabs.com/api/webhooks/stripe`. Suscribir los eventos de Checkout completado y pago asíncrono exitoso/fallido, suscripción creada/actualizada/eliminada, factura pagada/fallida, reembolso, disputa y alerta de fraude conforme al controlador de Core. Verificar firma inválida rechazada, entregas reales de Test, duplicados, orden inverso, reintentos después de interrupción y proyección a la cartera correcta. No registrar el cuerpo firmado ni secretos. La entrega desde Stripe requiere el endpoint público y no queda probada con Stripe CLI.
 
+## Identidad y carteras sintéticas
+
+1. En Presto Staging, iniciar el registro en Core con `presto.owner.staging@example.test`. Crear una contraseña propia en el navegador. Verificar el correo mediante Mailpit desde un túnel administrativo autorizado. Iniciar sesión en Presto y confirmar la creación explícita del usuario local federado.
+2. El operador verifica que el usuario aparece vinculado por SSO y ejecuta primero el ensayo de solo lectura. El script montado se limita a la base `presto_staging` del host `presto-db`, al origen de staging y al usuario sintético ya federado. No vincula identidades por correo.
+
+```bash
+test "$(git -C "$PRESTO_REPO" rev-parse HEAD)" = "$PRESTO_SHA"
+test -z "$(git -C "$PRESTO_REPO" status --porcelain)"
+seed_mount="$PRESTO_REPO/ops/staging/seed-synthetic.php:/opt/caona/seed-synthetic.php:ro"
+dc run --rm --no-deps --user www-data --volume "$seed_mount" presto-web \
+  php /opt/caona/seed-synthetic.php
+dc run --rm --no-deps --user www-data --volume "$seed_mount" presto-web \
+  php /opt/caona/seed-synthetic.php --apply --confirm=PRESTO_STAGING_SYNTHETIC
+```
+
+El segundo comando crea `Presto Staging A` y `Presto Staging B` con el propietario existente y auditoría. Repetirlo debe informar `Created: 0`. Si hay nombres ambiguos o miembros distintos, el script rechaza la operación completa. No crea suscripciones ni datos financieros. El propietario selecciona cada cartera en `/carteras` y confirma su vinculación comercial en `/cartera/membresia` antes de contratar.
+
 ## Validación manual de Checkout
 
-Desde un navegador autorizado por la lista de IP, abrir `https://presto-staging.caonalabs.com`. Usar una identidad sintética creada en Core Staging y una cartera de prueba vinculada explícitamente. Iniciar sesión, seleccionar la cartera y un plan, comprobar USD y periodo, y continuar a Stripe Checkout Test. Introducir allí los datos de tarjeta de prueba publicados por Stripe. Si aparece un desafío, completarlo personalmente. No compartir contraseñas, tarjetas, cookies ni tokens.
+Desde un navegador autorizado por la lista de IP, abrir `https://presto-staging.caonalabs.com`. Usar `presto.owner.staging@example.test`, registrado y vinculado según el paso anterior. Seleccionar `Presto Staging A`, abrir su membresía, elegir el plan mensual de USD 39 y continuar a Stripe Checkout Test. Introducir allí los datos de tarjeta de prueba publicados por [Stripe](https://docs.stripe.com/testing). Si aparece un desafío, completarlo personalmente. No compartir contraseñas, tarjetas, cookies ni tokens.
 
 Al regresar, confirmar que Core registró el evento firmado y que Presto obtuvo la cobertura efectiva. Abrir el portal de prueba, abandonar otro intento de Checkout y reintentar para comprobar que no se duplica la suscripción. Registrar solo identificadores de evento sanitizados y estados. El retorno del navegador no concede cobertura.
 
