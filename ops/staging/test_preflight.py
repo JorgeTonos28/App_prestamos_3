@@ -68,6 +68,9 @@ class PreflightTest(unittest.TestCase):
                                     ("presto", "DB_HOST", "production"),
                                     ("presto", "APP_KEY", self.values["core"]["APP_KEY"]),
                                     ("presto", "PRESTO_WORKSPACE_STATUS_KEY", "mismatch"),
+                                    ("presto", "LABSMOBILE_TOKEN", "synthetic"),
+                                    ("core", "AWS_SECRET_ACCESS_KEY", "synthetic"),
+                                    ("core", "CORE_INTERNAL_VAMO_LIVE_SERVICE_CLIENT_ID", "synthetic"),
                                     ("compose", "STAGING_ALLOWED_CIDRS", "0.0.0.0/0"),
                                     ("compose", "CORE_IMAGE", "example/core:latest")):
             old = self.values[section].get(key, "")

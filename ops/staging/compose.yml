@@ -11,6 +11,13 @@ x-core: &core
     BILLING_LIVE_ENABLED: 'false'
     BILLING_LIVE_PURCHASES_ENABLED: 'false'
     CORE_INTERNAL_VAMO_M2M_ENABLED: 'false'
+    CORE_INTERNAL_VAMO_LIVE_M2M_ENABLED: 'false'
+    CORE_VAMO_OWNER_STATUS_ENABLED: 'false'
+    CORE_VAMO_OWNER_STATUS_LIVE_ENABLED: 'false'
+    VAMO_COMMERCIAL_ENABLED: 'false'
+    VAMO_LIVE_ENABLED: 'false'
+    FILESYSTEM_DISK: local
+    AWS_EC2_METADATA_DISABLED: 'true'
     SESSION_SECURE_COOKIE: 'true'
     SESSION_HTTP_ONLY: 'true'
     SESSION_SAME_SITE: lax
@@ -18,6 +25,9 @@ x-core: &core
     MAIL_MAILER: smtp
     MAIL_HOST: mailpit
     MAIL_PORT: '1025'
+    MAIL_URL: ''
+    MAIL_USERNAME: ''
+    MAIL_PASSWORD: ''
     MAIL_FROM_ADDRESS: core@caona.test
   volumes:
     - core-storage:/var/www/html/storage
@@ -37,9 +47,14 @@ x-presto: &presto
     SESSION_SAME_SITE: lax
     SESSION_DOMAIN: ''
     LABSMOBILE_ENABLED: 'false'
+    FILESYSTEM_DISK: local
+    AWS_EC2_METADATA_DISABLED: 'true'
     MAIL_MAILER: smtp
     MAIL_HOST: mailpit
     MAIL_PORT: '1025'
+    MAIL_URL: ''
+    MAIL_USERNAME: ''
+    MAIL_PASSWORD: ''
     MAIL_FROM_ADDRESS: presto@caona.test
     PRESTO_LOCAL_PROVISIONING: 'false'
   volumes:

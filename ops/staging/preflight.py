@@ -95,7 +95,12 @@ def validate(directory, bootstrap=False):
         require(valid_key, "Invalid application key")
         require(not any(v for k, v in app.items() if k.startswith(("STRIPE_LIVE_", "STRIPE_SECRET_"))),
                 "Live Stripe credentials are forbidden")
-        require(not app.get("LABSMOBILE_USERNAME") and not app.get("LABSMOBILE_TOKEN"), "SMS credentials are forbidden")
+        require(not any(app.get(k) for k in ("LABSMOBILE_USERNAME", "LABSMOBILE_TOKEN", "LABSMOBILE_WEBHOOK_TOKEN",
+                                              "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_BUCKET",
+                                              "MAIL_URL", "MAIL_USERNAME", "MAIL_PASSWORD")),
+                "External messaging and storage credentials are forbidden")
+        require(not any(v for k, v in app.items() if "VAMO" in k and any(word in k for word in ("SECRET", "TOKEN", "KEY", "CLIENT_ID", "PRINCIPAL"))),
+                "Vamo credentials are forbidden")
     require(core["APP_KEY"] != presto["APP_KEY"], "Application keys must differ")
     passwords = [read_private(directory / n) for n in ("core-db-password", "core-db-root", "presto-db-password", "presto-db-root")]
     require(all(len(p) >= 32 for p in passwords) and len(set(passwords)) == 4, "Distinct database passwords required")
