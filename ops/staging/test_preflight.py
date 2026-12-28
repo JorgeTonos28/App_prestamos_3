@@ -25,7 +25,13 @@ class PreflightTest(unittest.TestCase):
         self.values["core"].update(APP_KEY="base64:" + base64.b64encode(b"a" * 32).decode(),
                                    DB_PASSWORD="a" * 32, PRESTO_WORKSPACE_PROOF_KEY="p" * 43,
                                    PRESTO_WORKSPACE_STATUS_KEY="s" * 43, STRIPE_SANDBOX_SECRET_KEY="rk_test_Synthetic",
-                                   STRIPE_SANDBOX_WEBHOOK_SECRET="whsec_Synthetic")
+                                   STRIPE_SANDBOX_WEBHOOK_SECRET="whsec_Synthetic",
+                                   PRESTO_SANDBOX_PRODUCT_ID="prod_Synthetic",
+                                   PRESTO_SANDBOX_MONTHLY_PRICE_ID="price_Monthly",
+                                   PRESTO_SANDBOX_QUARTERLY_PRICE_ID="price_Quarterly",
+                                   PRESTO_SANDBOX_SEMIANNUAL_PRICE_ID="price_Semiannual",
+                                   PRESTO_SANDBOX_ANNUAL_PRICE_ID="price_Annual",
+                                   PRESTO_SANDBOX_PORTAL_CONFIGURATION="bpc_Synthetic")
         self.values["presto"].update(APP_KEY="base64:" + base64.b64encode(b"b" * 32).decode(),
                                      DB_PASSWORD="b" * 32, PRESTO_WORKSPACE_PROOF_KEY="p" * 43,
                                      PRESTO_WORKSPACE_STATUS_KEY="s" * 43,
