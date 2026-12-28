@@ -10,6 +10,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 from preflight import require, verify_images
@@ -17,10 +18,10 @@ from preflight import require, verify_images
 HERE = Path(__file__).resolve().parent
 
 
-def execute(args, check=True):
+def execute(args, check=True, input=None):
     allowed = ("PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "DOCKER_CONFIG", "XDG_RUNTIME_DIR")
     environment = {key: os.environ[key] for key in allowed if key in os.environ}
-    return subprocess.run(args, capture_output=True, text=True, check=check, timeout=600, env=environment)
+    return subprocess.run(args, input=input, capture_output=True, text=True, check=check, timeout=600, env=environment)
 
 
 def main():
@@ -81,6 +82,23 @@ def main():
             for kind in ("core", "presto"):
                 stage = kind + " migrations"
                 execute(dc + ["run", "--rm", "--no-deps", "--user", "www-data", kind + "-web", "php", "artisan", "migrate", "--force"])
+            stage = "synthetic enrollment"
+            run_presto = dc + ["run", "--rm", "--no-deps", "--user", "www-data", "-T",
+                               "-e", "PRESTO_CAONA_ENABLED=true", "-e", "PRESTO_COMMERCIAL_ENABLED=true", "presto-web", "php"]
+            fixture = ("require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; "
+                       "$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); "
+                       "App\\Models\\User::forceCreate(['name'=>'Synthetic Owner','email'=>'presto.owner.staging@example.test',"
+                       "'password'=>null,'email_verified_at'=>now(),'identity_linked_at'=>now(),"
+                       "'caona_user_id'=>(string) Illuminate\\Support\\Str::ulid()]);")
+            execute(run_presto + ["-r", fixture])
+            seed = (HERE / "seed-synthetic.php").read_text(encoding="utf-8")
+            command = run_presto + ["-f", "/dev/stdin", "--"]
+            require(execute(command + ["--apply", "--confirm=wrong"], check=False, input=seed).returncode != 0,
+                    "Invalid confirmation was accepted")
+            require("Tenants to create: 2" in execute(command, input=seed).stdout, "Dry run failed")
+            for count in (2, 0):
+                result = execute(command + ["--apply", "--confirm=PRESTO_STAGING_SYNTHETIC"], input=seed)
+                require(f"Created: {count}" in result.stdout, "Synthetic setup is not idempotent")
             stage = "services"
             services = [kind + "-" + service for kind in ("core", "presto") for service in ("web", "worker", "scheduler")]
             execute(dc + ["up", "-d", "--wait"] + services)
@@ -90,15 +108,26 @@ def main():
                 execute(dc + ["exec", "-T", kind + "-scheduler", "php", "artisan", "schedule:list", "--no-ansi"])
             stage = "restart"
             execute(dc + ["restart", "core-worker", "presto-worker"])
+            time.sleep(3)
             running = execute(dc + ["ps", "--status", "running", "--services"]).stdout.splitlines()
             require(set(services + ["core-db", "presto-db"]).issubset(running), "A service stopped")
-            print(json.dumps({"result": "passed", "databases": 2, "web": 2, "workers": 2, "schedulers": 2, "external_network": False}))
+            for service in services:
+                container = execute(dc + ["ps", "-q", service]).stdout.strip()
+                state = execute(["docker", "inspect", "--format", "{{.State.Running}} {{.State.Restarting}}", container]).stdout.strip()
+                require(state == "true false", "A service is restarting")
         except (OSError, ValueError, subprocess.SubprocessError):
             print("Isolated Compose smoke failed at " + stage + ". Inspect the test configuration locally without publishing secrets.", file=sys.stderr)
             return 1
         finally:
             # The random project was verified absent before creation. No other project's volumes are touched.
-            execute(dc + ["down", "--volumes", "--remove-orphans"], check=False)
+            cleanup = execute(dc + ["--profile", "runtime", "down", "--volumes", "--remove-orphans"], check=False)
+            remaining = any(execute(command + ["--filter", label]).stdout.strip() for command in
+                            (["docker", "ps", "-aq"], ["docker", "volume", "ls", "-q"], ["docker", "network", "ls", "-q"]))
+            if cleanup.returncode or remaining:
+                print("Isolated project cleanup failed. Review project " + project + ".", file=sys.stderr)
+                raise SystemExit(1)
+    print(json.dumps({"result": "passed", "databases": 2, "web": 2, "workers": 2, "schedulers": 2,
+                      "synthetic_enrollment_idempotent": True, "cleanup_verified": True, "external_network": False}))
     return 0
 
 

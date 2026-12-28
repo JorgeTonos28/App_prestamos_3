@@ -64,6 +64,7 @@ jobs:
       - name: Verify precision and migration runner
         run: |
           php tools/migration/test_minor_units.php
+          php -l ops/staging/seed-synthetic.php
           python -B -m unittest discover -s tools/migration -p 'test_*.py'
           python -B -m unittest discover -s ops/staging -p 'test_*.py'
       - name: Rehearse backup, restore and reconciliation
