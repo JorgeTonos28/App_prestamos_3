@@ -10,7 +10,7 @@ import stat
 import sys
 import tarfile
 
-from envelope import private_parent
+from envelope import private_parent, windows_private
 
 
 def unpack(args):
@@ -50,6 +50,7 @@ def snapshot(args):
     key_path = Path(args.key_file)
     if os.name == "posix" and (key_path.stat().st_uid != os.getuid() or key_path.stat().st_mode & 0o077):
         raise ValueError("key permissions")
+    windows_private(key_path)
     key = key_path.read_bytes()
     if len(key) < 32:
         raise ValueError("key length")

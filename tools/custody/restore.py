@@ -9,9 +9,9 @@ import subprocess
 import sys
 import threading
 
-from capture import HERE, private_config
+from capture import HERE, dump_version, private_config
 from envelope import private_parent
-from envelope import checked_file
+from envelope import checked_file, windows_private
 
 
 def restore(config_path):
@@ -36,6 +36,7 @@ def restore(config_path):
     import os
     if os.name == "posix" and (options.stat().st_uid != os.getuid() or options.stat().st_mode & 0o077):
         raise ValueError("private client options required")
+    windows_private(options)
     # The caller verifies restricted grants and the independent instance before execution.
     client = [config.get("mariadb", "mariadb"), "--defaults-file=" + str(options), "--protocol=TCP",
               "--host=127.0.0.1", "--port=" + str(config["port"]), "--database=" + config["database"],
@@ -83,8 +84,7 @@ def restore(config_path):
         raise ValueError("unexpected restored objects")
     dump = config.get("mariadb_dump", "mariadb-dump")
     version = subprocess.run([dump, "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15)
-    match = re.search(rb"Distrib\s+([^\s,]+)", version.stdout)
-    if version.returncode or not match or match.group(1).decode("ascii") != receipt["dump_version"]:
+    if version.returncode or dump_version(version.stdout.decode("ascii")) != receipt["dump_version"]:
         raise ValueError("dump client versions differ")
     command = [dump, "--defaults-file=" + str(options), "--protocol=TCP", "--host=127.0.0.1",
                "--port=" + str(config["port"]), "--single-transaction", "--quick", "--hex-blob", "--default-character-set=utf8mb4", "--tz-utc",

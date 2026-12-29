@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -24,6 +25,7 @@ OPENSSL = os.environ.get("PRESTO_TEST_OPENSSL", "openssl")
 sys.path.insert(0, str(HERE))
 import capture
 import restore
+from envelope import windows_private
 
 
 def run(args, data=None, ok=True):
@@ -39,11 +41,38 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def private_test_directory(path):
+    if os.name != "nt":
+        return
+    identity = subprocess.check_output(["whoami.exe", "/user", "/fo", "csv", "/nh"])
+    sid = re.search(rb"S-1-\d+(?:-\d+)+", identity).group().decode("ascii")
+    subprocess.run(["icacls.exe", str(path), "/inheritance:r", "/grant:r",
+                    f"*{sid}:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F"],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    windows_private(path)
+
+
 class ProtectedRehearsal(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows ACL check")
+    def test_windows_acl_rejects_shared_directory(self):
+        with tempfile.TemporaryDirectory(prefix="presto-rehearsal-synthetic-") as directory:
+            private_test_directory(directory)
+            subprocess.run(["icacls.exe", directory, "/grant", "*S-1-1-0:(OI)(CI)R"],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            with self.assertRaises(ValueError):
+                windows_private(directory)
+
+    def test_mariadb_dump_version_formats(self):
+        self.assertEqual(capture.dump_version("mysqldump Ver 10.19 Distrib 11.4.14-MariaDB, for Linux"), "11.4.14-MariaDB")
+        self.assertEqual(capture.dump_version("mariadb-dump from 11.4.14-MariaDB, client 10.19 for Linux"), "11.4.14-MariaDB")
+        with self.assertRaises(ValueError):
+            capture.dump_version("unknown client")
+
     def test_restore_orchestration_with_fake_mariadb_client(self):
         # No network or database service is contacted. The real MariaDB path needs a separate test.
         with tempfile.TemporaryDirectory(prefix="presto-rehearsal-synthetic-") as directory:
             root = Path(directory)
+            private_test_directory(root)
             cert, key, password, encrypted_key = (root / name for name in ("cert.pem", "key.pem", "pass.txt", "protected.pem"))
             run([OPENSSL, "req", "-x509", "-newkey", "rsa:3072", "-keyout", key, "-out", cert,
                  "-noenc", "-days", "1", "-subj", "/CN=Presto-synthetic"])
@@ -116,6 +145,7 @@ else:
         with tempfile.TemporaryDirectory(prefix="presto-phase5-") as lab_dir, \
                 tempfile.TemporaryDirectory(prefix="presto-rehearsal-synthetic-") as private_dir:
             source, private = Path(lab_dir), Path(private_dir)
+            private_test_directory(private)
             (source / ".presto-lab").write_text("presto-synthetic-only")
             (source / "legacy.sqlite").touch()
             lab(source, "legacy", "sqlite", None, "seed")

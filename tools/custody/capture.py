@@ -11,7 +11,7 @@ import shlex
 import subprocess
 import sys
 
-from envelope import checked_file, digest, private_parent
+from envelope import checked_file, digest, private_parent, windows_private
 
 HERE = Path(__file__).resolve().parent
 SOURCE = "/home/solucionesbtp/caro.solucionesbtp.com"
@@ -28,6 +28,14 @@ def utc(value):
     return result.astimezone(timezone.utc)
 
 
+def dump_version(output):
+    # MariaDB clients have used both "Distrib" and "from" in --version output.
+    match = re.search(r"\b(?:Distrib|from)\s+(\d+\.\d+\.\d+[-\w.+]*)", output)
+    if not match:
+        raise ValueError("unknown dump version")
+    return match.group(1)
+
+
 def private_config(path):
     path = Path(path)
     if path.is_symlink() or not path.is_file():
@@ -35,6 +43,7 @@ def private_config(path):
     private_parent(path)
     if os.name == "posix" and (path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077):
         raise ValueError("private configuration required")
+    windows_private(path)
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -117,9 +126,7 @@ def capture(config):
     if not re.fullmatch(r"[0-9a-f]{64}", logical):
         raise ValueError("logical digest unavailable")
     version = remote("mariadb-dump --version").decode("ascii")
-    match = re.search(r"Distrib\s+([^\s,]+)", version)
-    if not match:
-        raise ValueError("unknown dump version")
+    version = dump_version(version)
     sealed_stream(f"cd {SOURCE} && timeout --kill-after=3s 150s tar -cf - -- {roots}", root / "assets.cms.partial", config)
     after = inventory(config["source_identity_sha256"])
     if (before["schema_sha256"], before["tables"], before["migrations"]) != (after["schema_sha256"], after["tables"], after["migrations"]):
@@ -130,7 +137,7 @@ def capture(config):
                "captured_utc": datetime.now(timezone.utc).isoformat(), "schema_sha256": before["schema_sha256"],
                "source_identity_sha256": config["source_identity_sha256"], "asset_roots": assets,
                "asset_files": file_count, "asset_bytes": file_bytes,
-               "logical_sha256": logical, "dump_version": match.group(1),
+               "logical_sha256": logical, "dump_version": version,
                "tables": {k: v["rows"] for k, v in before["tables"].items()}}
     for name in ("database", "assets"):
         partial = root / (name + ".cms.partial")

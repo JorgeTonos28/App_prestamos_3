@@ -3,11 +3,20 @@
 // Shared guards for offline clone tools. Production hosts are never valid targets.
 declare(strict_types=1);
 
+function windowsPrivateAcl(string $path): void
+{
+    if (DIRECTORY_SEPARATOR !== '\\') return;
+    $process = proc_open(['python', '-B', __DIR__.'/windows_acl.py', $path],
+        [0 => ['file', 'NUL', 'r'], 1 => ['file', 'NUL', 'w'], 2 => ['file', 'NUL', 'w']], $pipes, null, null, ['bypass_shell' => true]);
+    if (!is_resource($process) || proc_close($process) !== 0) throw new RuntimeException('guard');
+}
+
 function privateFile(string $path): string
 {
     $real = realpath($path);
     if ($real === false || !is_file($real) || is_link($path)) throw new RuntimeException('guard');
     if (DIRECTORY_SEPARATOR === '/' && ((fileperms($real) & 0077) !== 0 || fileowner($real) !== posix_geteuid())) throw new RuntimeException('guard');
+    windowsPrivateAcl($real);
     return $real;
 }
 
@@ -17,6 +26,7 @@ function isolatedConnection(string $path, bool $readOnly): array
     $root = dirname($path);
     if (!preg_match('/\Apresto-rehearsal-[a-zA-Z0-9_-]+\z/D', basename($root)) || is_link($root)) throw new RuntimeException('guard');
     if (DIRECTORY_SEPARATOR === '/' && ((fileperms($root) & 0077) !== 0 || fileowner($root) !== posix_geteuid())) throw new RuntimeException('guard');
+    windowsPrivateAcl($root);
     $config = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
     $marker = privateFile($root.'/.presto-isolated');
     if (empty($config['guard']) || !hash_equals(trim(file_get_contents($marker)), $config['guard'])) throw new RuntimeException('guard');

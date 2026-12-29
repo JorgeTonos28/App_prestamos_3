@@ -11,6 +11,13 @@ import subprocess
 import sys
 
 
+def windows_private(path):
+    if os.name != "nt":
+        return
+    from windows_acl import check_private
+    check_private(path)
+
+
 def digest(stream):
     value = hashlib.sha256()
     for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -33,6 +40,7 @@ def private_parent(path):
     info = parent.stat()
     if os.name == "posix" and (info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077):
         raise ValueError("destination must be private")
+    windows_private(parent)
 
 
 def seal(args):
@@ -61,6 +69,9 @@ def open_envelope(args):
     checked_file(args.certificate, args.certificate_sha256)
     if not re.fullmatch(r"[0-9a-f]{64}", args.sha256):
         raise ValueError("invalid digest")
+    windows_private(args.key)
+    if args.key_pass_file:
+        windows_private(args.key_pass_file)
     command = [args.openssl, "cms", "-decrypt", "-binary", "-inform", "DER",
                "-recip", args.certificate, "-inkey", args.key]
     if args.key_pass_file:

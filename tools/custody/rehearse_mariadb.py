@@ -105,7 +105,7 @@ os.execvp("docker", ["docker", "exec", "-i", os.environ["PRESTO_CUSTODY_CONTAINE
                               {"certificate": str(cert), "certificate_sha256": sha(cert.read_bytes())})
     logical = run([*docker, logical_command])
     version = run(["docker", "exec", maria.name, "mariadb-dump", "--version"]).decode()
-    dump_version = re.search(r"Distrib\s+([^\s,]+)", version).group(1)
+    dump_version = capture.dump_version(version)
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode="w") as tar:
         tar.add(lab_root / "legacy/assets/public/settings/legacy-logo.png", arcname="storage/app/public/settings/legacy-logo.png")
