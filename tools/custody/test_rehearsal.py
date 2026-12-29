@@ -2,6 +2,7 @@
 
 import hashlib
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 import io
 import json
 import os
@@ -53,6 +54,12 @@ def private_test_directory(path):
 
 
 class ProtectedRehearsal(unittest.TestCase):
+    def test_capture_preserves_writer_recovery_window(self):
+        now = datetime.now(timezone.utc)
+        capture.require_window((now + timedelta(minutes=10)).isoformat(), 190)
+        with self.assertRaises(ValueError):
+            capture.require_window((now + timedelta(minutes=5)).isoformat(), 190)
+
     @unittest.skipUnless(os.name == "nt", "Windows ACL check")
     def test_windows_acl_rejects_shared_directory(self):
         with tempfile.TemporaryDirectory(prefix="presto-rehearsal-synthetic-") as directory:

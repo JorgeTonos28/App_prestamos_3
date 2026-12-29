@@ -36,6 +36,12 @@ def dump_version(output):
     return match.group(1)
 
 
+def require_window(end, seconds):
+    # Leave five minutes for the operator to restore writers after an abort.
+    if (utc(end) - datetime.now(timezone.utc)).total_seconds() < seconds + 300:
+        raise ValueError("capture window too short")
+
+
 def private_config(path):
     path = Path(path)
     if path.is_symlink() or not path.is_file():
@@ -93,6 +99,8 @@ def capture(config):
     if (not config.get("approval_ref") or not config.get("barrier_receipt") or config.get("objects_visibility_verified") is not True
             or not utc(config["window_start_utc"]) <= now < utc(config["window_end_utc"])):
         raise ValueError("approval and active barrier required")
+    end = config["window_end_utc"]
+    require_window(end, 45)
     schema = config["source_schema"]
     if not re.fullmatch(r"[A-Za-z0-9_]+", schema):
         raise ValueError("invalid schema")
@@ -109,6 +117,7 @@ def capture(config):
     check = f"mariadb --defaults-file={OPTIONS} --batch --skip-column-names --database={schema} --execute={shlex.quote(sql)}"
     if remote(check).decode("ascii").strip() != config["source_identity_sha256"]:
         raise ValueError("dump client identity mismatch")
+    require_window(end, 45)
     before = inventory(config["source_identity_sha256"])
     roots = " ".join(assets)  # Fixed allowlist above, never shell input.
     check_files = f"cd {SOURCE} && for p in {roots}; do test -d \"$p\" && test ! -L \"$p\" || exit 1; done; test -z \"$(find {roots} -type l -printf x -quit)\""
@@ -118,21 +127,25 @@ def capture(config):
     dump = (f"timeout --kill-after=3s 150s mariadb-dump --defaults-file={OPTIONS} --single-transaction --quick "
             f"--hex-blob --default-character-set=utf8mb4 --skip-lock-tables --skip-add-drop-table --skip-add-locks --skip-disable-keys --no-tablespaces "
             f"--tz-utc --skip-triggers {schema}")
+    require_window(end, 190)
     sealed_stream(dump, root / "database.cms.partial", config)
     logical_options = (f"mariadb-dump --defaults-file={OPTIONS} --single-transaction --quick --hex-blob --default-character-set=utf8mb4 --tz-utc "
                        f"--no-tablespaces --skip-lock-tables --no-create-info --skip-triggers --order-by-primary "
                        f"--compact --skip-comments --skip-extended-insert --skip-add-locks --skip-disable-keys {schema}")
-    logical = remote("bash -o pipefail -c " + shlex.quote(f"timeout 150s {logical_options} | sha256sum"), timeout=165).decode("ascii").split()[0]
+    require_window(end, 165)
+    logical = remote("bash -o pipefail -c " + shlex.quote(f"timeout --kill-after=3s 150s {logical_options} | sha256sum"), timeout=165).decode("ascii").split()[0]
     if not re.fullmatch(r"[0-9a-f]{64}", logical):
         raise ValueError("logical digest unavailable")
+    require_window(end, 45)
     version = remote("mariadb-dump --version").decode("ascii")
     version = dump_version(version)
+    require_window(end, 190)
     sealed_stream(f"cd {SOURCE} && timeout --kill-after=3s 150s tar -cf - -- {roots}", root / "assets.cms.partial", config)
+    require_window(end, 45)
     after = inventory(config["source_identity_sha256"])
     if (before["schema_sha256"], before["tables"], before["migrations"]) != (after["schema_sha256"], after["tables"], after["migrations"]):
         raise ValueError("source metadata changed during capture")
-    if datetime.now(timezone.utc) >= utc(config["window_end_utc"]):
-        raise ValueError("barrier window expired")
+    require_window(end, 0)
     receipt = {"approval_ref": config["approval_ref"], "barrier_receipt": config["barrier_receipt"],
                "captured_utc": datetime.now(timezone.utc).isoformat(), "schema_sha256": before["schema_sha256"],
                "source_identity_sha256": config["source_identity_sha256"], "asset_roots": assets,
