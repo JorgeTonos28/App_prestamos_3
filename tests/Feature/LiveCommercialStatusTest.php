@@ -80,6 +80,35 @@ class LiveCommercialStatusTest extends TestCase
         $this->assertSame($cutoff, $this->account->fresh()->accrual_suspended_at->toIso8601String());
     }
 
+    public function test_confirmed_subscription_requires_recovery_after_exception_ends(): void
+    {
+        $service = app(WorkspaceCommercialService::class);
+        $access = app(CommercialAccess::class);
+        $service->refreshOperationalProjection($this->tenant);
+        $this->travel(1)->seconds();
+        $cutoff = now()->toIso8601String();
+        $this->response['state'] = 'activation_required';
+        $this->response['covered_until'] = null;
+        $this->response['coverage_started_at'] = null;
+        $this->response['operational_policy'] = ['revision' => 1, 'state' => 'suspended',
+            'coverage_ended_at' => $cutoff, 'grace_until' => null, 'suspension_at' => $cutoff];
+        $service->refreshOperationalProjection($this->tenant);
+        $this->assertSame('suspended', $access->decision($this->tenant->id, false));
+        $this->assertNull($this->account->fresh()->covered_until);
+
+        $this->travel(1)->seconds();
+        $this->response['state'] = 'active';
+        $this->response['covered_until'] = now()->addMonth()->toIso8601String();
+        $this->response['coverage_started_at'] = now()->toIso8601String();
+        $this->response['operational_policy'] = ['revision' => 1, 'state' => 'active',
+            'coverage_ended_at' => null, 'grace_until' => null, 'suspension_at' => null];
+        $service->refreshOperationalProjection($this->tenant);
+        $this->assertSame('reactivating', $access->decision($this->tenant->id, false));
+        app(\App\Commercial\CommercialAccrualRecovery::class)->resume($this->tenant->id);
+        $this->assertSame('active', $access->decision($this->tenant->id, false));
+        $this->assertNotNull($this->account->fresh()->reconciliation_required_at);
+        $this->assertNull($this->account->fresh()->reconciliation_confirmed_at);
+    }
     public function test_wrong_environment_or_outage_cannot_keep_a_positive_projection(): void
     {
         $service = app(WorkspaceCommercialService::class);

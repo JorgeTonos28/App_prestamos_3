@@ -351,7 +351,11 @@ class WorkspaceCommercialService
             || ($mode === 'grace' && (!$ended || !$grace || !$cutoff || $ended->isFuture() || !$grace->isFuture()
                 || !$grace->equalTo($cutoff) || $grace->isAfter($ended->addHours(168))))
             || ($mode === 'suspended' && (!$ended || !$cutoff || $cutoff->isFuture() || $cutoff->isBefore($ended)))
-            || ($data['state'] === 'blocked' && $mode !== 'blocked')) throw new CommercialFailure('invalid_core_response');
+            || ($data['state'] === 'blocked' && $mode !== 'blocked')
+            || ($data['state'] === 'exception' && $mode !== 'active')
+            || ($data['state'] === 'activation_required' && ($mode !== 'suspended' || $covered !== null))) {
+            throw new CommercialFailure('invalid_core_response');
+        }
         $until = min($until, $verified->addSeconds(30), CarbonImmutable::now()->addSeconds(30));
         if ($mode === 'active') $until = min($until, $covered);
         if ($mode === 'grace') $until = min($until, $grace);
@@ -381,7 +385,8 @@ class WorkspaceCommercialService
         if (in_array($mode, ['active','grace'], true)) $guard ??= now();
         $account->update(['core_account_id' => $data['account_id'], 'core_organization_id' => $data['organization_id'],
             'core_owner_revision' => $account->owner_revision, 'state' => $data['state'], 'policy_state' => $mode,
-            'covered_until' => $covered ?? (in_array($mode, ['pending','unknown','grace','suspended'], true) ? $account->covered_until : null),
+            'covered_until' => $data['state'] === 'activation_required' ? null
+                : ($covered ?? (in_array($mode, ['pending','unknown','grace','suspended'], true) ? $account->covered_until : null)),
             'coverage_ended_at' => $ended ?? (in_array($mode, ['pending','unknown'], true) ? $account->coverage_ended_at : null),
             'grace_until' => $grace ?? (in_array($mode, ['pending','unknown'], true) ? $account->grace_until : null),
             'suspension_at' => $cutoff ?? $account->suspension_at,
