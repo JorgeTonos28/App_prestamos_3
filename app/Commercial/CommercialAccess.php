@@ -28,8 +28,8 @@ class CommercialAccess
         if ($this->legacy()) return 'active';
         $tenant = Tenant::find($tenantId);
         if (!$tenant || $tenant->status !== 'active') return 'blocked';
-        if (config('commercial.enabled') !== true) return 'sync_pending';
-        $account = TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', 'sandbox')->first();
+        if (config('commercial.enabled') !== true || !CommercialEnvironment::available()) return 'sync_pending';
+        $account = TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', CommercialEnvironment::value())->first();
         if (!$account) return 'none';
         if (!TenantMembership::where('tenant_id', $tenantId)->where('user_id', $account->owner_user_id)
             ->where('role', 'owner')->where('status', 'active')->exists()) return 'sync_pending';
@@ -50,7 +50,7 @@ class CommercialAccess
     public function assertMessaging(int $tenantId): void
     {
         $this->assertWritable($tenantId);
-        if (!$this->legacy() && TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', 'sandbox')
+        if (!$this->legacy() && TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', CommercialEnvironment::value())
             ->whereNotNull('reconciliation_required_at')->whereNull('reconciliation_confirmed_at')->exists()) {
             throw new CommercialWriteDenied('reconciliation_pending');
         }
@@ -61,7 +61,7 @@ class CommercialAccess
         $this->assertMessaging($tenantId);
         if ($this->legacy()) return;
         $required = TenantCommercialAccount::where('tenant_id', $tenantId)
-            ->where('environment', 'sandbox')->first()?->reconciliation_required_at;
+            ->where('environment', CommercialEnvironment::value())->first()?->reconciliation_required_at;
         // Old jobs and jobs queued before the latest recovery must never be replayed.
         if ($queuedAt === null || ($required && $queuedAt <= $required->timestamp)) {
             throw new CommercialWriteDenied('stale_message');
@@ -116,7 +116,7 @@ class CommercialAccess
         }
         return DB::transaction(function () use ($tenantId, $purpose, $operation, $check) {
             $tenant = Tenant::whereKey($tenantId)->lockForUpdate()->first();
-            $account = TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', 'sandbox')->lockForUpdate()->first();
+            $account = TenantCommercialAccount::where('tenant_id', $tenantId)->where('environment', CommercialEnvironment::value())->lockForUpdate()->first();
             if (!$tenant || $tenant->status !== 'active' || !$account) throw new CommercialWriteDenied('blocked');
             if ($purpose === null && !app()->runningInConsole() && request()->user()) {
                 $membership = TenantMembership::where('tenant_id', $tenantId)->where('user_id', request()->user()->id)

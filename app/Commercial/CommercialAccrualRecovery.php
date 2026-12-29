@@ -20,7 +20,7 @@ class CommercialAccrualRecovery
     {
         return app(TenantContext::class)->run($tenant, function () use ($tenant, $limit) {
             if ($this->access->decision($tenant) !== 'reactivating') return 0;
-            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
+            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->firstOrFail();
             if (!$account->accrual_resume_requested_at) return 0;
             $asOf = $account->accrual_resume_requested_at->startOfDay();
             $ids = Loan::where('id', '>', $account->accrual_resume_cursor)->orderBy('id')
@@ -28,7 +28,7 @@ class CommercialAccrualRecovery
             $count = 0;
             foreach ($ids as $id) {
                 $this->access->runInternal($tenant, 'recovery', function () use ($tenant, $id, $asOf, &$count) {
-                    $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
+                    $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->firstOrFail();
                     if (!$account->accrual_resume_requested_at || $account->accrual_resume_cursor >= $id) return;
                     $loan = Loan::whereKey($id)->lockForUpdate()->firstOrFail();
                     if ($loan->status === 'active' && $loan->consolidated_into_loan_id === null) {
@@ -50,7 +50,7 @@ class CommercialAccrualRecovery
     {
         DB::transaction(function () use ($tenant, $asOf) {
             Tenant::whereKey($tenant)->lockForUpdate()->firstOrFail();
-            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->lockForUpdate()->firstOrFail();
+            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->lockForUpdate()->firstOrFail();
             if ($this->access->decision($tenant, false) !== 'reactivating') return;
             if (Loan::where('id', '>', $account->accrual_resume_cursor)->exists()) return;
             if (now()->startOfDay()->isAfter($asOf)) {

@@ -17,8 +17,9 @@ class ResumeCommercialAccruals extends Command
     public function handle(CommercialAccess $access, CommercialAccrualRecovery $recovery): int
     {
         if (config('commercial.enabled') !== true || $access->legacy()) return self::SUCCESS;
+        if (!\App\Commercial\CommercialEnvironment::available()) return self::FAILURE;
         $failed = false;
-        TenantCommercialAccount::where('environment', 'sandbox')->whereNotNull('core_account_id')->eachById(function ($account) use ($access, $recovery, &$failed) {
+        TenantCommercialAccount::where('environment', \App\Commercial\CommercialEnvironment::value())->whereNotNull('core_account_id')->eachById(function ($account) use ($access, $recovery, &$failed) {
             try {
                 if ($access->decision($account->tenant_id) !== 'reactivating') return;
                 $recovery->resume($account->tenant_id);

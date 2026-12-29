@@ -2,7 +2,9 @@
 
 return [
     'enabled' => env('PRESTO_COMMERCIAL_ENABLED', false),
-    'environment' => 'sandbox',
+    'environment' => env('PRESTO_COMMERCIAL_ENVIRONMENT', 'sandbox'),
+    'live_status_enabled' => env('PRESTO_LIVE_STATUS_ENABLED', false),
+    'live_status_key' => env('PRESTO_LIVE_STATUS_KEY'),
     'app' => 'presto',
     // Deployment-controlled configuration. Invalid values fail closed.
     'archive_days' => env('PRESTO_ARCHIVE_DAYS', 90),

@@ -20,7 +20,7 @@ class PortfolioStatusController extends Controller
         $mode = $access->decision($tenant);
         abort_if($mode === 'blocked', 403);
         request()->attributes->set('commercial_state', $mode);
-        $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->first();
+        $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->first();
         $requests = $account && (int) $account->owner_user_id === (int) request()->user()->id
             && $account->accrual_suspended_at
             ? \App\Models\PortfolioDataRecoveryRequest::where('tenant_id', $tenant)->where('owner_user_id', request()->user()->id)
@@ -46,7 +46,7 @@ class PortfolioStatusController extends Controller
             abort_unless(TenantMembership::where('tenant_id', $tenant)->where('user_id', $request->user()->id)
                 ->where('role', 'owner')->where('status', 'active')->exists(), 403);
             $access->assertWritable($tenant);
-            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->lockForUpdate()->firstOrFail();
+            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->lockForUpdate()->firstOrFail();
             abort_unless($account->reconciliation_required_at, 409);
             if (!$account->reconciliation_confirmed_at) {
                 $account->update(['reconciliation_confirmed_at' => now()]);

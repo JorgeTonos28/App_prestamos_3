@@ -36,7 +36,7 @@ class PortfolioDataRecovery
     {
         abort_unless(config('commercial.enabled') === true, 403);
         if ($refresh) {
-            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->first();
+            $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->first();
             if ($account && !app(CommercialPolicy::class)->fresh($account)) {
                 app(WorkspaceCommercialService::class)->refreshOperationalProjection(Tenant::findOrFail($tenant));
             }
@@ -50,14 +50,14 @@ class PortfolioDataRecovery
         abort_unless(config('commercial.enabled') === true, 403);
         $row = Tenant::whereKey($tenant)->lockForUpdate()->firstOrFail();
         $this->verify($tenant, false);
-        $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
+        $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->firstOrFail();
         abort_unless($row->status === 'active' && $account->state !== 'blocked'
             && $account->policy_state !== 'blocked' && $account->accrual_suspended_at, 403);
     }
 
     private function owner(int $tenant, User $actor): void
     {
-        $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
+        $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->firstOrFail();
         abort_unless($actor->isFederated() && (int) $account->owner_user_id === (int) $actor->id
             && TenantMembership::where('tenant_id', $tenant)->where('user_id', $actor->id)
                 ->where('role', 'owner')->where('status', 'active')->exists(), 403);
@@ -129,7 +129,7 @@ class PortfolioDataRecovery
             DB::transaction(function () use ($tenant, $owner, $requestId) {
                 $this->verify($tenant, false);
                 $row = Tenant::findOrFail($tenant);
-                $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', 'sandbox')->firstOrFail();
+                $account = TenantCommercialAccount::where('tenant_id', $tenant)->where('environment', \App\Commercial\CommercialEnvironment::value())->firstOrFail();
                 abort_unless($row->status === 'active' && $account->state !== 'blocked'
                     && $account->policy_state !== 'blocked' && $account->accrual_suspended_at, 403);
                 $this->owner($tenant, User::findOrFail($owner));

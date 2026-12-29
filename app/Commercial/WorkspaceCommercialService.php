@@ -17,14 +17,14 @@ use Illuminate\Support\Str;
 
 class WorkspaceCommercialService
 {
-    private const STATES = ['none', 'pending', 'checkout_uncertain', 'sync_pending', 'active', 'canceling', 'renewal_pending', 'past_due', 'expired', 'blocked', 'manual'];
+    private const STATES = ['none', 'pending', 'checkout_uncertain', 'sync_pending', 'active', 'canceling', 'renewal_pending', 'past_due', 'expired', 'blocked', 'manual', 'exception', 'activation_required'];
     private const OPEN = ['created', 'open', 'uncertain'];
 
     public function __construct(private CommercialCoreClient $core, private CommercialAudit $audit, private CaonaIdentityClient $identity) {}
 
     public function current(Tenant $tenant): ?TenantCommercialAccount
     {
-        return TenantCommercialAccount::where('tenant_id', $tenant->id)->where('environment', 'sandbox')->first();
+        return TenantCommercialAccount::where('tenant_id', $tenant->id)->where('environment', CommercialEnvironment::value())->first();
     }
 
     // Read-only service credential. No owner token is stored or reused by workers.
@@ -35,7 +35,7 @@ class WorkspaceCommercialService
         $owner = User::find($account->owner_user_id);
         if (!$owner || !$owner->isFederated() || !$this->isOwner($tenant, $owner->id)) return;
         try {
-            $data = app(CommercialStatusClient::class)->status($tenant->public_id);
+            $data = app(CommercialStatusClient::class)->status($tenant->public_id, $account->environment);
             DB::transaction(function () use ($tenant, $account, $owner, $data) {
                 $locked = $this->lockOwnerRow($tenant);
                 $current = $this->current($locked);
@@ -61,6 +61,7 @@ class WorkspaceCommercialService
 
     public function claim(Tenant $tenant, User $actor): TenantCommercialAccount
     {
+        $this->assertSandboxActions();
         return DB::transaction(function () use ($tenant, $actor) {
             $this->lockOwner($tenant, $actor);
             $account = $this->current($tenant);
@@ -81,6 +82,7 @@ class WorkspaceCommercialService
 
     public function transfer(Tenant $tenant, User $actor, int $target): CommercialOwnerTransfer
     {
+        $this->assertSandboxActions();
         return DB::transaction(function () use ($tenant, $actor, $target) {
             $account = $this->lockAccount($tenant, $actor);
             if ($pending = $this->pending($account)) {
@@ -98,6 +100,7 @@ class WorkspaceCommercialService
 
     public function requestRecovery(Tenant $tenant, User $operator, int $target, string $reference): CommercialOwnerTransfer
     {
+        $this->assertSandboxActions();
         return DB::transaction(function () use ($tenant, $operator, $target, $reference) {
             $this->lockOwnerRow($tenant);
             if (!$operator->isFederated() || !PlatformOperator::where('user_id', $operator->id)->where('active', true)->exists()
@@ -127,6 +130,7 @@ class WorkspaceCommercialService
 
     public function reconcile(Tenant $tenant, User $actor, #[\SensitiveParameter] string $token, ?string $adminReference = null): CommercialOwnerTransfer
     {
+        $this->assertSandboxActions();
         return DB::transaction(function () use ($tenant, $actor, $token, $adminReference) {
             if ($adminReference === null) $this->lockOwner($tenant, $actor);
             else {
@@ -196,6 +200,7 @@ class WorkspaceCommercialService
 
     public function fetch(Tenant $tenant, User $actor, string $token, string $action, ?string $offer = null, ?string $key = null): array
     {
+        $this->assertSandboxActions();
         // Membership changes lock the same tenant row. Keep the authorization valid through dispatch.
         $result = DB::transaction(function () use ($tenant, $actor, $token, $action, $offer, $key) {
             $account = $this->lockAccount($tenant, $actor);
@@ -302,12 +307,19 @@ class WorkspaceCommercialService
         return $account;
     }
 
+    private function assertSandboxActions(): void
+    {
+        if (CommercialEnvironment::value() !== 'sandbox') throw new CommercialFailure('commercial_disabled');
+    }
+
     private function project(TenantCommercialAccount $account, Tenant $tenant, User $actor, array $data): void
     {
         if (($data['tenant'] ?? null) !== $tenant->public_id || ($data['owner'] ?? null) !== $actor->caona_user_id
-            || ($data['revision'] ?? null) !== $account->owner_revision || ($data['environment'] ?? null) !== 'sandbox'
+            || ($data['revision'] ?? null) !== $account->owner_revision || ($data['environment'] ?? null) !== $account->environment
             || !CoreProfile::validId($data['account_id'] ?? null) || !CoreProfile::validId($data['organization_id'] ?? null)
-            || !in_array($data['state'] ?? null, self::STATES, true)) throw new CommercialFailure('invalid_core_response');
+            || !in_array($data['state'] ?? null, self::STATES, true)
+            || ($account->environment !== 'live' && in_array($data['state'], ['exception', 'activation_required'], true))
+            || ($account->environment === 'live' && $data['state'] === 'manual')) throw new CommercialFailure('invalid_core_response');
         if (($account->core_account_id && $account->core_account_id !== $data['account_id'])
             || ($account->core_organization_id && $account->core_organization_id !== $data['organization_id'])) {
             throw new CommercialFailure('binding_conflict');
