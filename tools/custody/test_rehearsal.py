@@ -78,6 +78,17 @@ class ProtectedRehearsal(unittest.TestCase):
                 self.assertEqual(tar.getnames(), ["settings/legacy-logo.png"])
                 asset = tar.extractfile("settings/legacy-logo.png").read()
             self.assertEqual(sha(asset), sha((source / "legacy/assets/public/settings/legacy-logo.png").read_bytes()))
+            file_tool = [sys.executable, HERE / "files.py"]
+            unpacked = private / "unpacked"
+            run([*file_tool, "unpack", "--destination", unpacked, "--max-files", "20", "--max-bytes", "100000"], assets_plain)
+            self.assertEqual((unpacked / "settings/legacy-logo.png").read_bytes(), asset)
+            bad_tar = io.BytesIO()
+            with tarfile.open(fileobj=bad_tar, mode="w") as tar:
+                entry = tarfile.TarInfo("../escape")
+                entry.size = 1
+                tar.addfile(entry, io.BytesIO(b"x"))
+            run([*file_tool, "unpack", "--destination", private / "unsafe", "--max-files", "20",
+                 "--max-bytes", "100000"], bad_tar.getvalue(), ok=False)
 
             clone = private / "clone.sqlite"
             with closing(sqlite3.connect(clone)) as db:
@@ -88,20 +99,39 @@ class ProtectedRehearsal(unittest.TestCase):
             marker.write_text("synthetic-guard")
             keyfile = private / "hmac.key"
             keyfile.write_bytes(os.urandom(32))
+            keyfile.chmod(0o600)
+            snapshot = private / "files.json"
+            run([*file_tool, "snapshot", "--root", unpacked, "--output", snapshot, "--key-file", keyfile])
+            self.assertEqual(len(json.loads(snapshot.read_text())), 1)
             config = private / "connection.json"
+            with closing(sqlite3.connect(clone)) as db:
+                ran = {r[0] for r in db.execute("SELECT migration FROM migrations")}
+            pending = sorted(p.stem for p in (PROJECT / "database/migrations").glob("*.php") if p.stem not in ran)
             config.write_text(json.dumps({"driver": "sqlite", "database": str(clone),
-                                          "guard": "synthetic-guard", "key_file": str(keyfile)}))
+                "guard": "synthetic-guard", "key_file": str(keyfile), "network_isolated": True,
+                "legacy_owner_id": 41, "tenant_public_id": "01J00000000000000000000001",
+                "approved_pending_migrations": pending, "discard_setting_keys": ["labsmobile_api_key"]}))
             for file in (marker, keyfile, config):
                 file.chmod(0o600)
             verify = ["php", HERE / "verify.php", config]
             baseline = private / "baseline.json"
             run([*verify, baseline])
-            # The guarded Phase 5 lab is used exclusively on the synthetic copy.
-            shutil.copyfile(clone, source / "trial_a.sqlite")
-            shutil.copytree(source / "legacy/assets", source / "trial_a/assets")
-            lab(source, "trial_a", "sqlite", None, "upgrade")
-            shutil.copyfile(source / "trial_a.sqlite", clone)
+            invalid_config = private / "invalid.json"
+            invalid = json.loads(config.read_text())
+            invalid["network_isolated"] = False
+            invalid_config.write_text(json.dumps(invalid))
+            invalid_config.chmod(0o600)
+            run(["php", HERE / "clone-upgrade.php", invalid_config, "--apply-isolated"], ok=False)
+            with closing(sqlite3.connect(clone)) as db:
+                self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='tenants'").fetchone())
+            shutil.copytree(source / "legacy/assets/public", private / "storage/app/public")
+            run(["php", HERE / "clone-upgrade.php", config, "--apply-isolated"])
+            run(["php", HERE / "clone-upgrade.php", config, "--apply-isolated"])
+            run(["php", HERE / "check-ownership.php", config])
             run([*verify, private / "migrated.json", baseline])
+            with closing(sqlite3.connect(clone)) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM tenant_memberships WHERE user_id=41 AND role='owner'").fetchone()[0], 1)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM users WHERE password IS NOT NULL OR caona_user_id IS NOT NULL").fetchone()[0], 0)
             with closing(sqlite3.connect(clone)) as db:
                 db.execute("UPDATE loans SET balance_total = balance_total + 0.01 WHERE id = 102")
                 db.commit()

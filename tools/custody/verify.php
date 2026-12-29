@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 ini_set('display_errors', '0');
 ini_set('log_errors', '0');
+require __DIR__.'/isolated.php';
 
 function fail(): never
 {
@@ -15,13 +16,6 @@ function identifier(string $name): string
 {
     if (!preg_match('/\A[a-zA-Z0-9_]+\z/D', $name)) fail();
     return '`'.$name.'`';
-}
-function privateFile(string $path): string
-{
-    $real = realpath($path);
-    if ($real === false || !is_file($real) || is_link($path)) fail();
-    if (DIRECTORY_SEPARATOR === '/' && ((fileperms($real) & 0077) !== 0 || fileowner($real) !== posix_geteuid())) fail();
-    return $real;
 }
 function minor(string $value, int $scale): int
 {
@@ -42,34 +36,9 @@ function addExact(int $a, int $b): int
 
 try {
     if (count($argv) < 3 || count($argv) > 4) fail();
-    $configPath = privateFile($argv[1]);
-    $root = dirname($configPath);
-    if (!preg_match('/\Apresto-rehearsal-[a-zA-Z0-9_-]+\z/D', basename($root)) || is_link($root)) fail();
-    if (DIRECTORY_SEPARATOR === '/' && ((fileperms($root) & 0077) !== 0 || fileowner($root) !== posix_geteuid())) fail();
-    $config = json_decode(file_get_contents($configPath), true, flags: JSON_THROW_ON_ERROR);
-    $marker = privateFile($root.'/.presto-isolated');
-    if (empty($config['guard']) || !hash_equals(trim(file_get_contents($marker)), $config['guard'])) fail();
+    [$config, $root, $db, $driver] = isolatedConnection($argv[1], true);
     $key = file_get_contents(privateFile($config['key_file']));
     if ($key === false || strlen($key) < 32) fail();
-    $driver = $config['driver'] ?? '';
-    if ($driver === 'sqlite' && str_starts_with(basename($root), 'presto-rehearsal-synthetic-')) {
-        $file = realpath($config['database'] ?? '');
-        if (!$file || !str_starts_with($file, $root.DIRECTORY_SEPARATOR) || !is_file($file)) fail();
-        $db = new PDO('sqlite:'.$file);
-        $db->exec('PRAGMA query_only = ON');
-    } elseif ($driver === 'mysql') {
-        if (($config['host'] ?? '') !== '127.0.0.1' || !preg_match('/\Apresto_rehearsal_[a-z0-9_]+\z/D', $config['database'] ?? '')
-            || empty($config['username']) || strtolower($config['username']) === 'root' || (int) ($config['port'] ?? 0) < 1024) fail();
-        $db = new PDO('mysql:host=127.0.0.1;port='.(int) $config['port'].';dbname='.$config['database'].';charset=utf8mb4',
-            $config['username'], $config['password'] ?? '');
-        $identity = $db->query('SELECT DATABASE() AS db, @@hostname AS host, @@server_id AS sid, CURRENT_USER() AS account')->fetch(PDO::FETCH_ASSOC);
-        if ($identity['db'] !== $config['database'] || $identity['host'] !== ($config['server_hostname'] ?? null)
-            || (string) $identity['sid'] !== (string) ($config['server_id'] ?? '')
-            || $identity['account'] !== ($config['current_user'] ?? null)) fail();
-        $db->exec('SET TRANSACTION READ ONLY');
-    } else fail();
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $db->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
     $db->beginTransaction();
     $output = $argv[2];
     if (realpath(dirname($output)) !== $root || file_exists($output) || is_link($output)) fail();

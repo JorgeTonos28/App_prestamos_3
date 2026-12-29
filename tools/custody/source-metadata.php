@@ -79,11 +79,31 @@ try {
             $laravel = $package['version'];
         }
     }
+    $identity = $pdo->query('SELECT @@hostname AS host, @@port AS port, @@server_id AS sid, DATABASE() AS db')->fetch(PDO::FETCH_ASSOC);
+    $objects = [];
+    foreach (['views' => 'VIEWS', 'triggers' => 'TRIGGERS', 'routines' => 'ROUTINES', 'events' => 'EVENTS'] as $kind => $catalog) {
+        $schemaColumn = match ($kind) {
+            'triggers' => 'TRIGGER_SCHEMA', 'routines' => 'ROUTINE_SCHEMA', 'events' => 'EVENT_SCHEMA', default => 'TABLE_SCHEMA',
+        };
+        try {
+            $objects[$kind] = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.$catalog WHERE $schemaColumn = DATABASE()")->fetchColumn();
+        } catch (Throwable $error) {
+            $objects[$kind] = null;
+        }
+    }
+    $runtime = [];
+    foreach (['queue.default', 'cache.default', 'session.driver', 'filesystems.default', 'app.timezone'] as $key) {
+        $value = config($key);
+        $runtime[$key] = is_string($value) && preg_match('/\A[a-zA-Z0-9_\/-]+\z/D', $value) ? $value : null;
+    }
     $result = [
         'php_cli' => PHP_VERSION,
         'laravel_locked' => $laravel,
         'database_version' => $pdo->query('SELECT VERSION()')->fetchColumn(),
         'database_timezone' => $pdo->query('SELECT @@session.time_zone')->fetchColumn(),
+        'database_identity_sha256' => hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR)),
+        'visible_objects' => $objects,
+        'runtime' => $runtime,
         'schema_sha256' => hash('sha256', json_encode([$columns, $indexes, $keys], JSON_THROW_ON_ERROR)),
         'tables' => $tables,
         'migrations' => $migrations,
