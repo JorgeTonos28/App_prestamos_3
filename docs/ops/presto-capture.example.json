@@ -1,0 +1,14 @@
+{
+  "approval_ref": "",
+  "barrier_receipt": "",
+  "window_start_utc": "2027-01-01T00:00:00Z",
+  "window_end_utc": "2027-01-01T00:00:00Z",
+  "objects_visibility_verified": false,
+  "source_schema": "",
+  "source_identity_sha256": "",
+  "asset_roots": ["storage/app/public"],
+  "output_dir": "C:/Users/jorge/AppData/Local/PrestoRehearsal/presto-rehearsal-carolina-20270105/capture",
+  "certificate": "C:/ruta-privada/certificate.pem",
+  "certificate_sha256": "",
+  "openssl": "openssl"
+}
