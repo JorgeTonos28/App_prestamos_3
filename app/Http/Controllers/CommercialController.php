@@ -22,7 +22,8 @@ class CommercialController extends Controller
         $account = $this->service->current($tenant);
         $owner = $this->service->isOwner($tenant, $actor->id);
         abort_unless($owner, 403);
-        if (\App\Commercial\CommercialEnvironment::value() === 'live') {
+        if (\App\Commercial\CommercialEnvironment::value() === 'live'
+            && !\App\Commercial\CommercialEnvironment::actionsAvailable()) {
             $primary = $account && (int) $account->owner_user_id === (int) $actor->id;
             if ($primary) $this->service->refreshOperationalProjection($tenant);
             $mode = $primary ? app(\App\Commercial\CommercialAccess::class)->decision($tenant->id, false) : 'sync_pending';
@@ -61,7 +62,8 @@ class CommercialController extends Controller
             ->with('user:id,name,caona_user_id')->get()->filter(fn ($m) => $m->user?->isFederated())
             ->map(fn ($m) => ['id' => $m->user_id, 'name' => $m->user->name])->values() : [];
         $transfer = $transfer ? ['state' => $transfer->state, 'blocker' => $transfer->blocker] : null;
-        return Inertia::render('Commercial/Index', compact('status', 'catalog', 'error', 'primary', 'canClaim', 'owners', 'transfer', 'canReconcile'));
+        $canTransfer = \App\Commercial\CommercialEnvironment::value() === 'sandbox';
+        return Inertia::render('Commercial/Index', compact('status', 'catalog', 'error', 'primary', 'canClaim', 'owners', 'transfer', 'canReconcile', 'canTransfer'));
     }
 
     public function bind(Request $request)
@@ -89,7 +91,7 @@ class CommercialController extends Controller
             return Inertia::location($url);
         } catch (CommercialFailure $failure) {
             if ($attempt) $this->service->updateAttempt($tenant, $actor, $attempt,
-                in_array($failure->reason, ['offer_unavailable', 'coverage_too_close', 'tax_configuration_required'], true)
+                in_array($failure->reason, ['offer_unavailable', 'coverage_too_close', 'tax_configuration_required', 'exception_active'], true)
                     ? 'failed' : 'uncertain');
             return redirect()->route('commercial.index')->with('error', $this->message($failure->reason));
         }
@@ -173,6 +175,7 @@ class CommercialController extends Controller
             'coverage_too_close' => 'La cobertura termina pronto. Consulta el procedimiento de contratación con soporte.',
             'tax_configuration_required', 'portal_configuration_required' => 'La configuración comercial de Core requiere revisión.',
             'subscription_exists' => 'Ya existe una suscripción o contratación por conciliar.',
+            'exception_active' => 'El acceso excepcional sigue vigente. La activación debe ser solicitada por un administrador autorizado.',
             default => 'No se pudo verificar la operación comercial. Intenta de nuevo más tarde.',
         };
     }

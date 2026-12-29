@@ -61,13 +61,13 @@ class WorkspaceCommercialService
 
     public function claim(Tenant $tenant, User $actor): TenantCommercialAccount
     {
-        $this->assertSandboxActions();
+        $this->assertActions('bind');
         return DB::transaction(function () use ($tenant, $actor) {
             $this->lockOwner($tenant, $actor);
             $account = $this->current($tenant);
             if (!$account) {
                 $account = TenantCommercialAccount::create(['tenant_id' => $tenant->id, 'owner_user_id' => $actor->id,
-                    'environment' => 'sandbox', 'owner_revision' => 1, 'state' => 'unknown']);
+                    'environment' => CommercialEnvironment::value(), 'owner_revision' => 1, 'state' => 'unknown']);
                 $this->audit->record('owner.claimed', $tenant->id, $actor->id, ['revision' => 1]);
             } elseif ((int) $account->owner_user_id !== (int) $actor->id) throw new CommercialFailure('owner_required');
             $this->assertNoTransfer($account);
@@ -200,7 +200,7 @@ class WorkspaceCommercialService
 
     public function fetch(Tenant $tenant, User $actor, string $token, string $action, ?string $offer = null, ?string $key = null): array
     {
-        $this->assertSandboxActions();
+        $this->assertActions($action);
         // Membership changes lock the same tenant row. Keep the authorization valid through dispatch.
         $result = DB::transaction(function () use ($tenant, $actor, $token, $action, $offer, $key) {
             $account = $this->lockAccount($tenant, $actor);
@@ -310,6 +310,15 @@ class WorkspaceCommercialService
     private function assertSandboxActions(): void
     {
         if (CommercialEnvironment::value() !== 'sandbox') throw new CommercialFailure('commercial_disabled');
+    }
+
+    private function assertActions(string $action): void
+    {
+        if (!CommercialEnvironment::actionsAvailable()
+            || (CommercialEnvironment::value() === 'live'
+                && !in_array($action, ['bind', 'catalog', 'status', 'checkout', 'checkout-status', 'portal'], true))) {
+            throw new CommercialFailure('commercial_disabled');
+        }
     }
 
     private function project(TenantCommercialAccount $account, Tenant $tenant, User $actor, array $data): void

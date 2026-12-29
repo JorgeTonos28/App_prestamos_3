@@ -21,4 +21,17 @@ class CommercialEnvironment
         if (!self::available()) throw new CommercialFailure('commercial_disabled');
         return config('commercial.environment');
     }
+
+    public static function actionsAvailable(): bool
+    {
+        if (!self::available() || config('commercial.enabled') !== true) return false;
+        if (config('commercial.environment') === 'sandbox') return true;
+
+        $key = config('commercial.live_action_key');
+        return config('commercial.live_actions_enabled') === true
+            && is_string($key) && strlen($key) >= 32
+            && $key !== config('commercial.live_status_key')
+            && $key !== config('commercial.status_key')
+            && $key !== config('commercial.proof_key');
+    }
 }
