@@ -3,7 +3,7 @@ import { router } from '@inertiajs/vue3'
 import { ref } from 'vue'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 
-defineProps({ status: Object, catalog: Object, error: String, primary: Boolean, canClaim: Boolean, owners: Array, transfer: Object, canReconcile: Boolean })
+defineProps({ status: Object, catalog: Object, error: String, primary: Boolean, canClaim: Boolean, owners: Array, transfer: Object, canReconcile: Boolean, canTransfer: Boolean })
 const target = ref('')
 const busy = ref(false)
 const post = (name, data = {}) => {
@@ -14,7 +14,8 @@ const price = amount => new Intl.NumberFormat('es', { style: 'currency', currenc
 const labels = { monthly: 'Mensual', quarterly: 'Trimestral', semiannual: 'Semestral', annual: 'Anual' }
 const states = { none: 'Sin suscripción', pending: 'Contratación pendiente', active: 'Activa', canceling: 'Cancelación al vencimiento',
   renewal_pending: 'Renovación pendiente de confirmar', past_due: 'Pago atrasado', expired: 'Cobertura vencida', blocked: 'Bloqueo de seguridad', manual: 'Cobertura manual temporal',
-  sync_pending: 'Sincronización pendiente', checkout_uncertain: 'Contratación sin confirmar', core_unavailable: 'Core temporalmente inaccesible' }
+  sync_pending: 'Sincronización pendiente', checkout_uncertain: 'Contratación sin confirmar', core_unavailable: 'Core temporalmente inaccesible',
+  exception: 'Acceso excepcional temporal', activation_required: 'Contratación requerida' }
 const blockers = { portal_unconfirmed: 'Hay un portal alojado pendiente de cierre confirmado.',
   checkout_unconfirmed: 'Hay una contratación alojada sin resolver.', account_blocked: 'La cuenta está bloqueada.',
   target_unavailable: 'La identidad de destino no está disponible.', core_unavailable: 'Core no está disponible.' }
@@ -45,11 +46,15 @@ const blockers = { portal_unconfirmed: 'Hay un portal alojado pendiente de cierr
         <p v-if="status.cancel_at_period_end">La renovación está cancelada al final del periodo.</p>
         <p v-if="status.checkout_state === 'uncertain'">Hay una contratación sin confirmar. Consulta de nuevo antes de iniciar otra.</p>
         <p v-if="status.manual_coverage_ended && !status.covered_until">La cobertura manual anterior ha vencido.</p>
-        <button class="rounded border px-4 py-2" :disabled="busy" @click="post('commercial.portal')">Administrar pagos en Core</button>
+        <p v-if="status.state === 'exception'">El acceso excepcional continúa hasta su vencimiento o hasta que un administrador autorizado solicite la activación o lo revoque.</p>
+        <p v-if="status.state === 'activation_required'">Selecciona un periodo para iniciar la primera suscripción. La cobertura se confirmará después del pago.</p>
+        <button v-if="['active', 'canceling', 'renewal_pending', 'past_due', 'expired'].includes(status.state)"
+          class="rounded border px-4 py-2" :disabled="busy" @click="post('commercial.portal')">Administrar pagos en Core</button>
       </section>
       <section v-if="catalog?.offers" class="space-y-3">
         <h2 class="text-xl font-semibold">Planes</h2>
-        <p>Importes de referencia por periodo en USD. La configuración fiscal de pruebas puede diferir del precio final publicado.</p>
+        <p v-if="catalog.offers.every(offer => offer.tax_behavior === 'inclusive')">Importes finales por periodo en USD, con los impuestos aplicables incluidos.</p>
+        <p v-else>Importes de referencia por periodo en USD. La configuración fiscal de pruebas puede diferir del precio final publicado.</p>
         <p v-if="catalog.tax_mode === 'automatic'">Stripe calculará los impuestos aplicables en Checkout.</p>
         <p v-else-if="catalog.tax_mode === 'none'">Core no tiene impuestos automáticos configurados para este entorno.</p>
         <p v-else class="text-red-700">La configuración fiscal está pendiente. La contratación está deshabilitada.</p>
@@ -58,12 +63,12 @@ const blockers = { portal_unconfirmed: 'Hay un portal alojado pendiente de cierr
             <h3 class="font-semibold">{{ labels[offer.cadence] }}</h3>
             <p>{{ price(offer.amount) }} · {{ offer.months }} mes(es)</p>
             <p>Descuento {{ offer.discount_percent }} %</p>
-            <button class="rounded border px-4 py-2" :disabled="busy || status?.state === 'blocked' || !['automatic', 'none'].includes(catalog.tax_mode)"
+            <button class="rounded border px-4 py-2" :disabled="busy || !(['none', 'expired', 'activation_required', 'pending', 'checkout_uncertain'].includes(status?.state) || (catalog.environment === 'sandbox' && status?.state === 'manual')) || !['automatic', 'none'].includes(catalog.tax_mode)"
               @click="post('commercial.checkout', { offer_id: offer.offer_id })">Contratar en Stripe</button>
           </article>
         </div>
       </section>
-      <form v-if="!transfer && primary && owners?.length > 1" class="space-y-2 rounded border p-4" @submit.prevent="post('commercial.transfer', { user_id: target })">
+      <form v-if="canTransfer && !transfer && primary && owners?.length > 1" class="space-y-2 rounded border p-4" @submit.prevent="post('commercial.transfer', { user_id: target })">
         <h2 class="font-semibold">Transferir gestión comercial</h2>
         <p>La nueva persona propietaria deberá sincronizar el vínculo con Core.</p>
         <select v-model="target" required class="border p-2">
