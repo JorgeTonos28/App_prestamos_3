@@ -49,7 +49,7 @@ const blockers = { portal_unconfirmed: 'Hay un portal alojado pendiente de cierr
       </section>
       <section v-if="catalog?.offers" class="space-y-3">
         <h2 class="text-xl font-semibold">Planes</h2>
-        <p>Importes por periodo en USD, antes de impuestos.</p>
+        <p>Importes de referencia por periodo en USD. La configuración fiscal de pruebas puede diferir del precio final publicado.</p>
         <p v-if="catalog.tax_mode === 'automatic'">Stripe calculará los impuestos aplicables en Checkout.</p>
         <p v-else-if="catalog.tax_mode === 'none'">Core no tiene impuestos automáticos configurados para este entorno.</p>
         <p v-else class="text-red-700">La configuración fiscal está pendiente. La contratación está deshabilitada.</p>
