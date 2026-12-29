@@ -85,6 +85,19 @@ El permiso de ensayo requiere identificar responsable y custodio, finalidad, cat
 
 Las herramientas de Fase 5 son de laboratorio sintético. No ejecutarlas contra bases reales ni interpretar sus marcadores como autorización de producción. Antes del ensayo se debe preparar y revisar el procedimiento específico para el esquema y las ubicaciones efectivamente inventariados.
 
+### Autorización propuesta para el ensayo protegido
+
+Esta autorización se solicita por separado del corte y aún no está concedida.
+
+- **Origen y alcance** La instalación heredada utilizada desde [caro.caonalabs.com](https://caro.caonalabs.com), ubicada en el directorio heredado `caro.solucionesbtp.com`. Incluir base de datos, archivos asociados y manifiestos necesarios para comprobar la migración. No incluir credenciales operativas en el destino.
+- **Finalidad** Restaurar y conciliar una copia protegida para verificar integridad y aislamiento. No habilitar comunicaciones, sesiones heredadas ni acceso de proveedores.
+- **Responsables** El propietario designará por nombre al autorizante, custodio, operador y responsable de aceptación. El custodio documentará el destino aislado, canal privado, cifrado, ubicación de claves y registro de accesos.
+- **Ventana y retención propuestas** Definir por escrito el inicio y fin del ensayo. Proponemos eliminar las copias de trabajo dentro de las 48 horas posteriores a la aceptación o rechazo, salvo obligación de conservación aprobada. Confirmar por separado el ciclo del respaldo protegido y la destrucción de claves.
+- **Escrituras en origen** El ensayo no autoriza suspender la operación de Carolina. Si la consistencia de todos los motores y archivos exige una barrera, presentar la ventana y el impacto para aprobación independiente. Una copia sin consistencia demostrable no se acepta.
+- **Evidencia y cierre** Registrar hashes y conteos sanitizados, resultados por tabla y préstamo, incidentes y acta de eliminación. Ante diferencias o acceso indebido, detener el ensayo, aislar la copia y avisar al custodio.
+
+La aprobación debe identificar los responsables, el entorno de destino y las fechas exactas. El permiso de ensayo no autoriza cambiar DNS, habilitar cobros ni abrir el destino como escritor.
+
 ## Corte y reversión con un único escritor
 
 1. Aprobar artefactos Linux, hashes, versiones, ventana, responsables y comunicación. Mantener el sistema heredado como único escritor hasta la barrera. El destino permanece inaccesible a escrituras.
