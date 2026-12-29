@@ -54,13 +54,13 @@ La administración y la consulta Live están deshabilitadas por defecto. La exce
 
 Cuando el administrador solicite activación, Core devuelve `activation_required` con el corte efectivo y sin cobertura pagada. Presto conserva acceso a identidad, facturación, soporte y recuperación autorizada, y muestra el aviso. La contratación deberá abrir Checkout de Core, iniciar el periodo con el primer pago ordinario confirmado y proyectar esa cobertura a la misma cartera. El retorno del navegador no concede acceso. La excepción no se recupera después de una suscripción pagada vencida. Si el primer pago falla, el acceso operativo sigue suspendido y no nace gracia para una nueva contratación.
 
-El contrato de lectura y la administración están implementados y probados sintéticamente. El Checkout y portal Live específicos de Presto aún no están habilitados ni implementados en este cambio. Antes del lanzamiento se requiere completar y validar su ruta autorizada por cartera, catálogo inclusivo y recuperación ante sesiones pendientes. No se ha activado ninguna opción Live.
+El contrato de lectura, la administración y la ruta de Checkout y portal por cartera están implementados. Las acciones Live requieren habilitación explícita y credenciales independientes en ambas aplicaciones. No se han activado opciones Live. La configuración fiscal y la publicación del catálogo Live siguen pendientes.
 
 ## Contrato de consulta comercial
 
 Core ofrece `POST /api/v1/workspaces/presto/{tenant}/live/status-service`. La petición no lleva cuerpo y presenta una prueba HMAC con aplicación, identificador público de cartera, ambiente, scope `workspaces:status:read` y expiración máxima de 60 segundos. La clave dedicada de Live debe ser distinta de las claves Sandbox y del flujo de escritura. El endpoint exige host HTTPS esperado, aplicación activa, ambiente de despliegue y habilitación explícita. El endpoint Sandbox no acepta la prueba Live.
 
-La respuesta identifica cartera, cuenta comercial, organización, propietario y revisión. Incluye estado, política operativa, fechas de cobertura y validación. No se almacena una autorización positiva por más de 30 segundos ni después del vencimiento. Core determina elegibilidad de gracia con evidencia de renovación fallida del ambiente correspondiente. Ante fallo o respuesta inválida no se concede escritura; un bloqueo de seguridad prevalece sobre la excepción. Presto valida el vínculo previo y la membresía, conserva el corte y reutiliza la recuperación financiera de Fase 4. Las acciones comerciales Live se rechazan en este candidato.
+La respuesta identifica cartera, cuenta comercial, organización, propietario y revisión. Incluye estado, política operativa, fechas de cobertura y validación. No se almacena una autorización positiva por más de 30 segundos ni después del vencimiento. Core determina elegibilidad de gracia con evidencia de renovación fallida del ambiente correspondiente. Ante fallo o respuesta inválida no se concede escritura; un bloqueo de seguridad prevalece sobre la excepción. Presto valida el vínculo previo y la membresía, conserva el corte y reutiliza la recuperación financiera de Fase 4. Las acciones comerciales Live requieren una prueba HMAC independiente y opt-in en ambas aplicaciones.
 
 Variables de preparación, todas deshabilitadas por defecto
 
@@ -128,6 +128,14 @@ El trabajo de skills del Issue #38 y PR #39 permanece separado. El Issue #40 de 
 El commit base de Presto `951e548` tenía dos ejecuciones de Presto CI completadas con éxito. El commit base de Core `71d5674` tenía una ejecución fallida de [tests](https://github.com/JorgeTonos28/caonalabs_web_portal/actions/runs/52206055896). Falló en la comprobación de formato de cuatro archivos preexistentes. La comprobación posterior de PHPStan no llegó a ejecutarse en ese trabajo.
 
 La comprobación local de Core confirma que los cuatro archivos de formato pendientes son `docs/identity/phase5-production-acceptance-closure-20261213.md`, `skills/caona-app-architect/SKILL.md`, `skills/caona-app-architect/agents/openai.yaml` y `skills/caona-app-architect/references/delivery-ops.md`. Quedan fuera de esta entrega para mantener separado el trabajo de skills. El análisis global local de PHPStan informó 26 errores. Los archivos PHP modificados del contrato comercial y del panel pasaron el análisis dirigido sin errores. La reparación global de CI debe hacerse en un cambio acotado separado y revisarse antes de integrar.
+
+### Cierre de contratación por cartera
+
+La ruta de Checkout y portal Live queda implementada con habilitación explícita e independiente. La excepción temporal conserva su vigencia hasta el vencimiento, solicitud de activación o revocación administrativa. El retorno de Stripe no concede cobertura. Las acciones Live siguen deshabilitadas por defecto y no se efectuaron cobros reales.
+
+Los cuatro precios inclusivos se prepararon en el Sandbox de Stripe sin modificar el catálogo anterior. Se crearon sesiones de prueba sin completar pagos y se verificaron sus totales en USD. Stripe Tax informó configuración pendiente, por lo que estas sesiones no acreditan recaudación fiscal. El SDK con impuesto automático se verificó mediante transporte simulado. La configuración fiscal y la activación Live requieren decisiones y autorizaciones separadas.
+
+Core conserva el vínculo comercial por cartera y publica versiones de catálogo seleccionables. Su procedimiento y los controles pendientes están en `docs/presto-live-checkout.md` del repositorio de Core.
 
 Presto ejecutó 36 pruebas comerciales y de aislamiento, con 305 aserciones, y compiló el frontend. Core ejecutó 24 pruebas comerciales, con 184 aserciones. La comprobación de tipos del frontend de Core pasó. Su compilación pasó con `CAONA_SKIP_REMOTE_FONTS=true` después de que la descarga de fuentes remotas agotara el tiempo de conexión. Estos resultados locales son sintéticos y no acreditan pagos Live.
 
