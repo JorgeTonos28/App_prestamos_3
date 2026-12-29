@@ -83,7 +83,7 @@ def restore(config_path):
         raise ValueError("unexpected restored objects")
     dump = config.get("mariadb_dump", "mariadb-dump")
     version = subprocess.run([dump, "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15)
-    match = re.search(rb"Distrib\s+([^ ,]+)", version.stdout)
+    match = re.search(rb"Distrib\s+([^\s,]+)", version.stdout)
     if version.returncode or not match or match.group(1).decode("ascii") != receipt["dump_version"]:
         raise ValueError("dump client versions differ")
     command = [dump, "--defaults-file=" + str(options), "--protocol=TCP", "--host=127.0.0.1",

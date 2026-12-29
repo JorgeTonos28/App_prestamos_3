@@ -117,7 +117,7 @@ def capture(config):
     if not re.fullmatch(r"[0-9a-f]{64}", logical):
         raise ValueError("logical digest unavailable")
     version = remote("mariadb-dump --version").decode("ascii")
-    match = re.search(r"Distrib\s+([^ ,]+)", version)
+    match = re.search(r"Distrib\s+([^\s,]+)", version)
     if not match:
         raise ValueError("unknown dump version")
     sealed_stream(f"cd {SOURCE} && timeout --kill-after=3s 150s tar -cf - -- {roots}", root / "assets.cms.partial", config)

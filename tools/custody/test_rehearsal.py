@@ -23,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 OPENSSL = os.environ.get("PRESTO_TEST_OPENSSL", "openssl")
 sys.path.insert(0, str(HERE))
 import capture
+import restore
 
 
 def run(args, data=None, ok=True):
@@ -39,6 +40,78 @@ def sha(data):
 
 
 class ProtectedRehearsal(unittest.TestCase):
+    def test_restore_orchestration_with_fake_mariadb_client(self):
+        # No network or database service is contacted. The real MariaDB path needs a separate test.
+        with tempfile.TemporaryDirectory(prefix="presto-rehearsal-synthetic-") as directory:
+            root = Path(directory)
+            cert, key, password, encrypted_key = (root / name for name in ("cert.pem", "key.pem", "pass.txt", "protected.pem"))
+            run([OPENSSL, "req", "-x509", "-newkey", "rsa:3072", "-keyout", key, "-out", cert,
+                 "-noenc", "-days", "1", "-subj", "/CN=Presto-synthetic"])
+            password.write_text("synthetic-only\n")
+            run([OPENSSL, "pkey", "-in", key, "-aes-256-cbc", "-passout", "file:" + str(password), "-out", encrypted_key])
+            common = ["--certificate", cert, "--certificate-sha256", sha(cert.read_bytes())]
+            envelope = [sys.executable, HERE / "envelope.py", "--openssl", OPENSSL]
+            capture_dir = root / "capture"
+            capture_dir.mkdir(mode=0o700)
+            sql = b"CREATE TABLE clients (id INTEGER PRIMARY KEY); INSERT INTO clients VALUES (1);"
+            archive = io.BytesIO()
+            with tarfile.open(fileobj=archive, mode="w") as tar:
+                entry = tarfile.TarInfo("storage/app/public/test.txt")
+                entry.size = 3
+                tar.addfile(entry, io.BytesIO(b"abc"))
+            for name, content in (("database", sql), ("assets", archive.getvalue())):
+                run([*envelope, "seal", *common, "--output", capture_dir / (name + ".cms")], content)
+            receipt = {"source_identity_sha256": "a" * 64, "tables": {"clients": 1}, "asset_files": 1, "asset_bytes": 3,
+                       "dump_version": "11.4.14-MariaDB", "logical_sha256": sha(b"logical-fixture"),
+                       **{name + "_sha256": sha((capture_dir / (name + ".cms")).read_bytes()) for name in ("database", "assets")}}
+            (capture_dir / "receipt.json").write_text(json.dumps(receipt))
+            fake = root / "fake_client.py"
+            fake.write_text('''import os, re, sqlite3, sys
+args = sys.argv[1:]
+if "--version" in args:
+    print("Distrib 11.4.14-MariaDB")
+elif os.environ["FAKE_KIND"] == "dump":
+    sys.stdout.buffer.write(b"logical-fixture")
+else:
+    db = sqlite3.connect(os.environ["FAKE_DB"])
+    query = next((a[10:] for a in args if a.startswith("--execute=")), None)
+    if query and query.startswith("SELECT CONCAT_WS"):
+        count = db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+        print("presto_rehearsal_test\\tlocal\\t1\\trehearser@localhost\\t" + str(count))
+    elif query and "information_schema.TABLES" in query:
+        print(db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'").fetchone()[0])
+    elif query:
+        for name in re.findall(r"SELECT '([a-z_]+)',COUNT", query):
+            print(name + "\\t" + str(db.execute("SELECT COUNT(*) FROM " + name).fetchone()[0]))
+    else:
+        db.executescript(sys.stdin.buffer.read().decode())
+    db.close()
+''', encoding="utf-8")
+            options, hmac_key = root / "client.cnf", root / "hmac.key"
+            options.write_text("synthetic")
+            hmac_key.write_bytes(os.urandom(32))
+            config = {"driver": "mysql", "host": "127.0.0.1", "port": 12345, "database": "presto_rehearsal_test",
+                "username": "rehearser", "server_hostname": "local", "server_id": "1", "current_user": "rehearser@localhost",
+                "network_isolated": True, "client_options": str(options), "capture_dir": str(capture_dir),
+                "receipt_sha256": sha((capture_dir / "receipt.json").read_bytes()), "source_identity_sha256": "a" * 64,
+                "certificate": str(cert), "certificate_sha256": sha(cert.read_bytes()), "key": str(encrypted_key),
+                "key_pass_file": str(password), "key_file": str(hmac_key), "openssl": OPENSSL, "mariadb": "fake-client",
+                "mariadb_dump": "fake-dump", "max_archive_entries": 20, "max_archive_bytes": 1000}
+            config_file = root / "clone.json"
+            config_file.write_text(json.dumps(config))
+            for path in (options, hmac_key, config_file):
+                path.chmod(0o600)
+            real_popen = subprocess.Popen
+            def fake_popen(args, *positional, **kwargs):
+                if args[0] in ("fake-client", "fake-dump"):
+                    kind = "dump" if args[0] == "fake-dump" else "client"
+                    args = [sys.executable, str(fake), *args[1:]]
+                    kwargs["env"] = dict(os.environ, FAKE_KIND=kind, FAKE_DB=str(root / "fake.sqlite"))
+                return real_popen(args, *positional, **kwargs)
+            with patch.object(subprocess, "Popen", side_effect=fake_popen):
+                restore.restore(config_file)
+            self.assertEqual((root / "restored-assets/storage/app/public/test.txt").read_bytes(), b"abc")
+
     def test_encrypted_restore_migration_and_discrepancy(self):
         with tempfile.TemporaryDirectory(prefix="presto-phase5-") as lab_dir, \
                 tempfile.TemporaryDirectory(prefix="presto-rehearsal-synthetic-") as private_dir:
