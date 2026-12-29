@@ -49,6 +49,7 @@ try {
     $columns = $pdo->query('SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, EXTRA, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION')->fetchAll(PDO::FETCH_ASSOC);
     $indexes = $pdo->query('SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART, INDEX_TYPE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX')->fetchAll(PDO::FETCH_ASSOC);
     $keys = $pdo->query('SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION')->fetchAll(PDO::FETCH_ASSOC);
+    $primaryTables = (int) $pdo->query("SELECT COUNT(DISTINCT TABLE_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND INDEX_NAME = 'PRIMARY'")->fetchColumn();
     $groups = [];
     foreach ($keys as $key) {
         $groups[$key['TABLE_NAME'].'.'.$key['CONSTRAINT_NAME']][] = $key;
@@ -79,7 +80,7 @@ try {
             $laravel = $package['version'];
         }
     }
-    $identity = $pdo->query('SELECT @@hostname AS host, @@port AS port, @@server_id AS sid, DATABASE() AS db')->fetch(PDO::FETCH_ASSOC);
+    $identityHash = $pdo->query('SELECT SHA2(CONCAT_WS(CHAR(0), @@hostname, @@port, @@server_id, DATABASE()), 256)')->fetchColumn();
     $objects = [];
     foreach (['views' => 'VIEWS', 'triggers' => 'TRIGGERS', 'routines' => 'ROUTINES', 'events' => 'EVENTS'] as $kind => $catalog) {
         $schemaColumn = match ($kind) {
@@ -99,15 +100,17 @@ try {
     $result = [
         'php_cli' => PHP_VERSION,
         'laravel_locked' => $laravel,
+        'laravel_runtime' => Illuminate\Foundation\Application::VERSION,
         'database_version' => $pdo->query('SELECT VERSION()')->fetchColumn(),
         'database_timezone' => $pdo->query('SELECT @@session.time_zone')->fetchColumn(),
-        'database_identity_sha256' => hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR)),
+        'database_identity_sha256' => $identityHash,
         'visible_objects' => $objects,
         'runtime' => $runtime,
         'schema_sha256' => hash('sha256', json_encode([$columns, $indexes, $keys], JSON_THROW_ON_ERROR)),
         'tables' => $tables,
         'migrations' => $migrations,
         'foreign_key_count' => count($groups),
+        'primary_key_tables' => $primaryTables,
         'orphan_counts' => $orphans,
     ];
 } catch (Throwable $error) {

@@ -50,6 +50,30 @@ try {
     $stmt->execute([$tenant, $config['legacy_owner_id']]);
     if ((int) $stmt->fetchColumn() !== 1 || $count('SELECT COUNT(*) FROM users WHERE password IS NOT NULL OR remember_token IS NOT NULL OR caona_user_id IS NOT NULL')
         || $count('SELECT COUNT(*) FROM tenant_commercial_accounts')) throw new RuntimeException('identity');
+    if ($driver === 'mysql') {
+        $keys = $db->query('SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME, REFERENCED_TABLE_SCHEMA = DATABASE() AS local_ref FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION')->fetchAll(PDO::FETCH_ASSOC);
+        $groups = [];
+        foreach ($keys as $key) {
+            if (!$key['local_ref']) throw new RuntimeException('external_fk');
+            foreach (['TABLE_NAME', 'COLUMN_NAME', 'REFERENCED_TABLE_NAME', 'REFERENCED_COLUMN_NAME'] as $field) {
+                if (!preg_match('/\A[a-zA-Z0-9_]+\z/D', $key[$field])) throw new RuntimeException('identifier');
+            }
+            $groups[$key['TABLE_NAME'].'.'.$key['CONSTRAINT_NAME']][] = $key;
+        }
+        foreach ($groups as $parts) {
+            $child = $parts[0]['TABLE_NAME']; $parent = $parts[0]['REFERENCED_TABLE_NAME'];
+            $on = $present = [];
+            foreach ($parts as $part) {
+                $on[] = "c.`{$part['COLUMN_NAME']}` = p.`{$part['REFERENCED_COLUMN_NAME']}`";
+                $present[] = "c.`{$part['COLUMN_NAME']}` IS NOT NULL";
+            }
+            $join = implode(' AND ', $on); $condition = implode(' AND ', $present);
+            $reference = $parts[0]['REFERENCED_COLUMN_NAME'];
+            if ($count("SELECT COUNT(*) FROM `$child` c LEFT JOIN `$parent` p ON $join WHERE $condition AND p.`$reference` IS NULL")) {
+                throw new RuntimeException('foreign_key');
+            }
+        }
+    }
     if ($driver === 'sqlite' && $db->query('PRAGMA foreign_key_check')->fetch()) throw new RuntimeException('foreign_key');
     $db->rollBack();
     echo "Isolated ownership and identity checks passed.\n";

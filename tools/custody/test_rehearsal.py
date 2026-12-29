@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PROJECT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT))
@@ -20,6 +21,8 @@ from tools.migration.rehearse import lab  # Synthetic fixture and guarded lab on
 
 HERE = Path(__file__).resolve().parent
 OPENSSL = os.environ.get("PRESTO_TEST_OPENSSL", "openssl")
+sys.path.insert(0, str(HERE))
+import capture
 
 
 def run(args, data=None, ok=True):
@@ -49,6 +52,15 @@ class ProtectedRehearsal(unittest.TestCase):
             cert_hash = sha(cert.read_bytes())
             common = ["--certificate", cert, "--certificate-sha256", cert_hash]
             envelope = [sys.executable, HERE / "envelope.py", "--openssl", OPENSSL]
+            capture_config = {"certificate": str(cert), "certificate_sha256": cert_hash, "openssl": OPENSSL}
+            with patch.object(capture, "SSH", [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'synthetic')"]):
+                capture.sealed_stream("ignored", private / "stream.cms", capture_config)
+            with patch.object(capture, "SSH", [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'partial'); sys.exit(3)"]):
+                with self.assertRaises(ValueError):
+                    capture.sealed_stream("ignored", private / "failed.cms.partial", capture_config)
+            with patch.object(capture, "remote", side_effect=AssertionError("unexpected network")):
+                with self.assertRaises(ValueError):
+                    capture.capture({"approval_ref": "", "barrier_receipt": ""})
 
             with closing(sqlite3.connect(source / "legacy.sqlite")) as db:
                 sql = "\n".join(db.iterdump()).encode()
@@ -56,6 +68,8 @@ class ProtectedRehearsal(unittest.TestCase):
             run([*envelope, "seal", *common, "--output", encrypted], sql)
             self.assertNotIn(b"Synthetic owner", encrypted.read_bytes())
             encrypted_hash = sha(encrypted.read_bytes())
+            self.assertEqual(run([*envelope, "check", *common, "--key", key, "--synthetic", "--input", encrypted,
+                                  "--sha256", encrypted_hash]), b"")
             opening = [*envelope, "open", *common, "--key", key, "--synthetic", "--input", encrypted,
                        "--sha256", encrypted_hash]
             restored_sql = run(opening)
@@ -124,7 +138,7 @@ class ProtectedRehearsal(unittest.TestCase):
             run(["php", HERE / "clone-upgrade.php", invalid_config, "--apply-isolated"], ok=False)
             with closing(sqlite3.connect(clone)) as db:
                 self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='tenants'").fetchone())
-            shutil.copytree(source / "legacy/assets/public", private / "storage/app/public")
+            shutil.copytree(source / "legacy/assets/public", private / "restored-assets/storage/app/public")
             run(["php", HERE / "clone-upgrade.php", config, "--apply-isolated"])
             run(["php", HERE / "clone-upgrade.php", config, "--apply-isolated"])
             run(["php", HERE / "check-ownership.php", config])

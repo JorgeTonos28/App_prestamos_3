@@ -42,7 +42,9 @@ try {
     $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
     config(['database.default' => $driver, 'commercial.enabled' => false, 'caona.enabled' => false,
         'tenancy.enabled' => true, 'labsmobile.enabled' => false, 'mail.default' => 'array',
-        'queue.default' => 'sync', 'session.driver' => 'array', 'cache.default' => 'array']);
+        'queue.default' => 'sync', 'session.driver' => 'array', 'cache.default' => 'array',
+        'filesystems.disks.public.root' => $root.'/restored-assets/storage/app/public',
+        'filesystems.disks.local.root' => $root.'/restored-assets/storage/app/private']);
     Illuminate\Support\Facades\Http::preventStrayRequests();
     $db = Illuminate\Support\Facades\DB::connection();
     if ($driver === 'mysql') {

@@ -56,7 +56,7 @@ def seal(args):
 
 
 def open_envelope(args):
-    if sys.stdout.isatty():
+    if args.action == "open" and sys.stdout.isatty():
         raise ValueError("refusing plaintext on terminal")
     checked_file(args.certificate, args.certificate_sha256)
     if not re.fullmatch(r"[0-9a-f]{64}", args.sha256):
@@ -77,6 +77,8 @@ def open_envelope(args):
         # CMS can emit plaintext before the authentication tag is checked. Authenticate first.
         if subprocess.run(command, stdin=source, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
             raise ValueError("authentication failed")
+        if args.action == "check":
+            return
         source.seek(0)
         if subprocess.run(command, stdin=source, stdout=sys.stdout.buffer, stderr=subprocess.DEVNULL).returncode:
             raise ValueError("decryption failed")
@@ -86,17 +88,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--openssl", default="openssl")
     commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("seal", "open"):
+    for name in ("seal", "open", "check"):
         command = commands.add_parser(name)
         command.add_argument("--certificate", required=True)
         command.add_argument("--certificate-sha256", required=True)
     commands.choices["seal"].add_argument("--output", required=True)
-    opening = commands.choices["open"]
-    opening.add_argument("--input", required=True)
-    opening.add_argument("--sha256", required=True)
-    opening.add_argument("--key", required=True)
-    opening.add_argument("--key-pass-file")
-    opening.add_argument("--synthetic", action="store_true")
+    for name in ("open", "check"):
+        opening = commands.choices[name]
+        opening.add_argument("--input", required=True)
+        opening.add_argument("--sha256", required=True)
+        opening.add_argument("--key", required=True)
+        opening.add_argument("--key-pass-file")
+        opening.add_argument("--synthetic", action="store_true")
     args = parser.parse_args()
     try:
         seal(args) if args.action == "seal" else open_envelope(args)
