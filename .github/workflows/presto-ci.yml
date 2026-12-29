@@ -61,6 +61,10 @@ jobs:
         run: npm run build
       - name: Prepare pinned isolated database image
         run: docker pull "$PRESTO_LAB_MARIADB_IMAGE"
+      - name: Validate protected rehearsal on synthetic MariaDB
+        env:
+          PRESTO_CUSTODY_MARIADB: '1'
+        run: python -B tools/custody/rehearse_mariadb.py
       - name: Verify precision and migration runner
         run: |
           php tools/migration/test_minor_units.php
