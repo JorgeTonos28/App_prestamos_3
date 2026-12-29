@@ -22,6 +22,18 @@ class CommercialController extends Controller
         $account = $this->service->current($tenant);
         $owner = $this->service->isOwner($tenant, $actor->id);
         abort_unless($owner, 403);
+        if (\App\Commercial\CommercialEnvironment::value() === 'live') {
+            $primary = $account && (int) $account->owner_user_id === (int) $actor->id;
+            if ($primary) $this->service->refreshOperationalProjection($tenant);
+            $mode = $primary ? app(\App\Commercial\CommercialAccess::class)->decision($tenant->id, false) : 'sync_pending';
+            $account = $primary ? $this->service->current($tenant) : null;
+            $fresh = $account && app(\App\Commercial\CommercialPolicy::class)->fresh($account);
+            return Inertia::render('Commercial/LiveStatus', [
+                'mode' => $mode, 'state' => $fresh ? $account->state : null,
+                'coveredUntil' => $fresh ? $account->covered_until?->toIso8601String() : null,
+                'cutoff' => $account?->accrual_suspended_at?->toIso8601String(),
+            ]);
+        }
         $transfer = $account ? $this->service->pending($account) : null;
         $canReconcile = $transfer && in_array((int) $actor->id, [(int) $transfer->from_user_id, (int) $transfer->to_user_id], true);
         $primary = $account && (int) $account->owner_user_id === (int) $actor->id;
