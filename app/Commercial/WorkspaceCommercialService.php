@@ -17,14 +17,14 @@ use Illuminate\Support\Str;
 
 class WorkspaceCommercialService
 {
-    private const STATES = ['none', 'pending', 'checkout_uncertain', 'sync_pending', 'active', 'canceling', 'renewal_pending', 'past_due', 'expired', 'blocked', 'manual'];
+    private const STATES = ['none', 'pending', 'checkout_uncertain', 'sync_pending', 'active', 'canceling', 'renewal_pending', 'past_due', 'expired', 'blocked', 'manual', 'exception', 'activation_required'];
     private const OPEN = ['created', 'open', 'uncertain'];
 
     public function __construct(private CommercialCoreClient $core, private CommercialAudit $audit, private CaonaIdentityClient $identity) {}
 
     public function current(Tenant $tenant): ?TenantCommercialAccount
     {
-        return TenantCommercialAccount::where('tenant_id', $tenant->id)->where('environment', 'sandbox')->first();
+        return TenantCommercialAccount::where('tenant_id', $tenant->id)->where('environment', CommercialEnvironment::value())->first();
     }
 
     // Read-only service credential. No owner token is stored or reused by workers.
@@ -35,7 +35,7 @@ class WorkspaceCommercialService
         $owner = User::find($account->owner_user_id);
         if (!$owner || !$owner->isFederated() || !$this->isOwner($tenant, $owner->id)) return;
         try {
-            $data = app(CommercialStatusClient::class)->status($tenant->public_id);
+            $data = app(CommercialStatusClient::class)->status($tenant->public_id, $account->environment);
             DB::transaction(function () use ($tenant, $account, $owner, $data) {
                 $locked = $this->lockOwnerRow($tenant);
                 $current = $this->current($locked);
@@ -61,12 +61,13 @@ class WorkspaceCommercialService
 
     public function claim(Tenant $tenant, User $actor): TenantCommercialAccount
     {
+        $this->assertActions('bind');
         return DB::transaction(function () use ($tenant, $actor) {
             $this->lockOwner($tenant, $actor);
             $account = $this->current($tenant);
             if (!$account) {
                 $account = TenantCommercialAccount::create(['tenant_id' => $tenant->id, 'owner_user_id' => $actor->id,
-                    'environment' => 'sandbox', 'owner_revision' => 1, 'state' => 'unknown']);
+                    'environment' => CommercialEnvironment::value(), 'owner_revision' => 1, 'state' => 'unknown']);
                 $this->audit->record('owner.claimed', $tenant->id, $actor->id, ['revision' => 1]);
             } elseif ((int) $account->owner_user_id !== (int) $actor->id) throw new CommercialFailure('owner_required');
             $this->assertNoTransfer($account);
@@ -81,6 +82,7 @@ class WorkspaceCommercialService
 
     public function transfer(Tenant $tenant, User $actor, int $target): CommercialOwnerTransfer
     {
+        $this->assertSandboxActions();
         return DB::transaction(function () use ($tenant, $actor, $target) {
             $account = $this->lockAccount($tenant, $actor);
             if ($pending = $this->pending($account)) {
@@ -98,6 +100,7 @@ class WorkspaceCommercialService
 
     public function requestRecovery(Tenant $tenant, User $operator, int $target, string $reference): CommercialOwnerTransfer
     {
+        $this->assertSandboxActions();
         return DB::transaction(function () use ($tenant, $operator, $target, $reference) {
             $this->lockOwnerRow($tenant);
             if (!$operator->isFederated() || !PlatformOperator::where('user_id', $operator->id)->where('active', true)->exists()
@@ -127,6 +130,7 @@ class WorkspaceCommercialService
 
     public function reconcile(Tenant $tenant, User $actor, #[\SensitiveParameter] string $token, ?string $adminReference = null): CommercialOwnerTransfer
     {
+        $this->assertSandboxActions();
         return DB::transaction(function () use ($tenant, $actor, $token, $adminReference) {
             if ($adminReference === null) $this->lockOwner($tenant, $actor);
             else {
@@ -196,6 +200,7 @@ class WorkspaceCommercialService
 
     public function fetch(Tenant $tenant, User $actor, string $token, string $action, ?string $offer = null, ?string $key = null): array
     {
+        $this->assertActions($action);
         // Membership changes lock the same tenant row. Keep the authorization valid through dispatch.
         $result = DB::transaction(function () use ($tenant, $actor, $token, $action, $offer, $key) {
             $account = $this->lockAccount($tenant, $actor);
@@ -302,12 +307,28 @@ class WorkspaceCommercialService
         return $account;
     }
 
+    private function assertSandboxActions(): void
+    {
+        if (CommercialEnvironment::value() !== 'sandbox') throw new CommercialFailure('commercial_disabled');
+    }
+
+    private function assertActions(string $action): void
+    {
+        if (!CommercialEnvironment::actionsAvailable()
+            || (CommercialEnvironment::value() === 'live'
+                && !in_array($action, ['bind', 'catalog', 'status', 'checkout', 'checkout-status', 'portal'], true))) {
+            throw new CommercialFailure('commercial_disabled');
+        }
+    }
+
     private function project(TenantCommercialAccount $account, Tenant $tenant, User $actor, array $data): void
     {
         if (($data['tenant'] ?? null) !== $tenant->public_id || ($data['owner'] ?? null) !== $actor->caona_user_id
-            || ($data['revision'] ?? null) !== $account->owner_revision || ($data['environment'] ?? null) !== 'sandbox'
+            || ($data['revision'] ?? null) !== $account->owner_revision || ($data['environment'] ?? null) !== $account->environment
             || !CoreProfile::validId($data['account_id'] ?? null) || !CoreProfile::validId($data['organization_id'] ?? null)
-            || !in_array($data['state'] ?? null, self::STATES, true)) throw new CommercialFailure('invalid_core_response');
+            || !in_array($data['state'] ?? null, self::STATES, true)
+            || ($account->environment !== 'live' && in_array($data['state'], ['exception', 'activation_required'], true))
+            || ($account->environment === 'live' && $data['state'] === 'manual')) throw new CommercialFailure('invalid_core_response');
         if (($account->core_account_id && $account->core_account_id !== $data['account_id'])
             || ($account->core_organization_id && $account->core_organization_id !== $data['organization_id'])) {
             throw new CommercialFailure('binding_conflict');
@@ -339,7 +360,11 @@ class WorkspaceCommercialService
             || ($mode === 'grace' && (!$ended || !$grace || !$cutoff || $ended->isFuture() || !$grace->isFuture()
                 || !$grace->equalTo($cutoff) || $grace->isAfter($ended->addHours(168))))
             || ($mode === 'suspended' && (!$ended || !$cutoff || $cutoff->isFuture() || $cutoff->isBefore($ended)))
-            || ($data['state'] === 'blocked' && $mode !== 'blocked')) throw new CommercialFailure('invalid_core_response');
+            || ($data['state'] === 'blocked' && $mode !== 'blocked')
+            || ($data['state'] === 'exception' && $mode !== 'active')
+            || ($data['state'] === 'activation_required' && ($mode !== 'suspended' || $covered !== null))) {
+            throw new CommercialFailure('invalid_core_response');
+        }
         $until = min($until, $verified->addSeconds(30), CarbonImmutable::now()->addSeconds(30));
         if ($mode === 'active') $until = min($until, $covered);
         if ($mode === 'grace') $until = min($until, $grace);
@@ -369,7 +394,8 @@ class WorkspaceCommercialService
         if (in_array($mode, ['active','grace'], true)) $guard ??= now();
         $account->update(['core_account_id' => $data['account_id'], 'core_organization_id' => $data['organization_id'],
             'core_owner_revision' => $account->owner_revision, 'state' => $data['state'], 'policy_state' => $mode,
-            'covered_until' => $covered ?? (in_array($mode, ['pending','unknown','grace','suspended'], true) ? $account->covered_until : null),
+            'covered_until' => $data['state'] === 'activation_required' ? null
+                : ($covered ?? (in_array($mode, ['pending','unknown','grace','suspended'], true) ? $account->covered_until : null)),
             'coverage_ended_at' => $ended ?? (in_array($mode, ['pending','unknown'], true) ? $account->coverage_ended_at : null),
             'grace_until' => $grace ?? (in_array($mode, ['pending','unknown'], true) ? $account->grace_until : null),
             'suspension_at' => $cutoff ?? $account->suspension_at,

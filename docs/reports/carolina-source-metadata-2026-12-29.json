@@ -1,0 +1,292 @@
+{
+  "observed_at_utc": "2026-12-29T20:07:46.9683366Z",
+  "scope": "read-only metadata; no business row values",
+  "inventory": {
+    "php_cli": "8.4.29",
+    "laravel_locked": "v11.47.0",
+    "laravel_runtime": "11.47.0",
+    "database_version": "11.4.14-MariaDB-cll-lve",
+    "database_timezone": "SYSTEM",
+    "database_identity_sha256": "c58bd6f4d34cc78700c60920c100c916ff2d1ebbbe67677a8fcb6273cae1ff81",
+    "visible_objects": {
+      "views": 0,
+      "triggers": 0,
+      "routines": 0,
+      "events": 0
+    },
+    "runtime": {
+      "queue.default": "sync",
+      "cache.default": "file",
+      "session.driver": "file",
+      "filesystems.default": "local",
+      "app.timezone": "America/Santo_Domingo"
+    },
+    "schema_sha256": "04df137547c8efa2ef72b73ffaefa647f4dc43ef82b0bcadbfe199a0d829ecfb",
+    "tables": {
+      "cache": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 0
+      },
+      "cache_locks": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 0
+      },
+      "clients": {
+        "engine": "InnoDB",
+        "rows": 33,
+        "data_bytes": 16384,
+        "index_bytes": 32768
+      },
+      "failed_jobs": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 16384
+      },
+      "jobs": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 16384
+      },
+      "job_batches": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 0
+      },
+      "loans": {
+        "engine": "InnoDB",
+        "rows": 48,
+        "data_bytes": 16384,
+        "index_bytes": 49152
+      },
+      "loan_adjustments": {
+        "engine": "InnoDB",
+        "rows": 1,
+        "data_bytes": 16384,
+        "index_bytes": 49152
+      },
+      "loan_ledger_entries": {
+        "engine": "InnoDB",
+        "rows": 1222,
+        "data_bytes": 344064,
+        "index_bytes": 147456
+      },
+      "loan_refinances": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 49152
+      },
+      "migrations": {
+        "engine": "InnoDB",
+        "rows": 35,
+        "data_bytes": 16384,
+        "index_bytes": 0
+      },
+      "password_reset_tokens": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 0
+      },
+      "payments": {
+        "engine": "InnoDB",
+        "rows": 164,
+        "data_bytes": 49152,
+        "index_bytes": 32768
+      },
+      "sessions": {
+        "engine": "InnoDB",
+        "rows": 0,
+        "data_bytes": 16384,
+        "index_bytes": 32768
+      },
+      "settings": {
+        "engine": "InnoDB",
+        "rows": 35,
+        "data_bytes": 16384,
+        "index_bytes": 16384
+      },
+      "sms_notifications": {
+        "engine": "InnoDB",
+        "rows": 9,
+        "data_bytes": 16384,
+        "index_bytes": 114688
+      },
+      "users": {
+        "engine": "InnoDB",
+        "rows": 1,
+        "data_bytes": 16384,
+        "index_bytes": 16384
+      }
+    },
+    "migrations": [
+      {
+        "migration": "0001_01_01_000000_create_users_table",
+        "batch": 1
+      },
+      {
+        "migration": "0001_01_01_000001_create_cache_table",
+        "batch": 1
+      },
+      {
+        "migration": "0001_01_01_000002_create_jobs_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_09_134555_create_clients_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_09_134555_create_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_09_134556_create_loan_ledger_entries_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_09_134556_create_loan_refinances_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_09_134556_create_payments_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_10_000000_add_interest_base_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_10_000001_add_maturity_date_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_10_000002_modify_loans_start_date_to_datetime",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_10_000003_revert_loans_dates_to_date_type",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_11_000000_create_settings_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_18_030141_add_consolidated_into_loan_id_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_18_031430_backfill_payment_id_in_ledger_entries",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_19_000000_add_cancellation_fields_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_20_000000_add_payment_id_to_loan_ledger_entries_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_01_21_000000_add_late_fees_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_02_01_000000_add_legal_fee_fields_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_02_01_000001_add_legal_fee_type_to_loan_ledger_entries_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_02_02_000000_add_legal_status_fields_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_02_03_000000_add_legal_overrides_to_loans_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_02_12_000100_add_triggered_by_payment_id_to_loan_ledger_entries_table",
+        "batch": 1
+      },
+      {
+        "migration": "2026_02_16_000000_rename_pinky_theme_to_carolina",
+        "batch": 1
+      },
+      {
+        "migration": "2026_02_25_000000_add_cutoff_and_accrual_modes_to_loans_table",
+        "batch": 2
+      },
+      {
+        "migration": "2026_02_26_000000_add_cutoff_behavior_fields_to_loans_table",
+        "batch": 2
+      },
+      {
+        "migration": "2026_02_28_000000_add_archive_fields_to_loans_table",
+        "batch": 3
+      },
+      {
+        "migration": "2026_02_28_010000_add_client_code_to_clients_table",
+        "batch": 3
+      },
+      {
+        "migration": "2026_02_28_020000_add_document_type_to_clients_table",
+        "batch": 3
+      },
+      {
+        "migration": "2026_03_15_000000_add_under_adjustment_status_and_loan_adjustments_table",
+        "batch": 4
+      },
+      {
+        "migration": "2026_08_07_235500_create_sms_notifications_table",
+        "batch": 5
+      },
+      {
+        "migration": "2026_08_08_000000_add_tracking_fields_to_sms_notifications_table",
+        "batch": 5
+      },
+      {
+        "migration": "2026_08_08_010000_add_ack_requested_to_sms_notifications_table",
+        "batch": 5
+      },
+      {
+        "migration": "2026_08_10_230000_correct_labsmobile_delivery_timestamps",
+        "batch": 5
+      },
+      {
+        "migration": "2026_09_16_000000_add_overdue_sms_start_day_setting",
+        "batch": 6
+      }
+    ],
+    "foreign_key_count": 16,
+    "primary_key_tables": 17,
+    "orphan_counts": {
+      "loans.loans_client_id_foreign": 0,
+      "loans.loans_consolidated_into_loan_id_foreign": 0,
+      "loan_adjustments.loan_adjustments_closed_by_foreign": 0,
+      "loan_adjustments.loan_adjustments_loan_id_foreign": 0,
+      "loan_adjustments.loan_adjustments_opened_by_foreign": 0,
+      "loan_ledger_entries.loan_ledger_entries_loan_id_foreign": 0,
+      "loan_ledger_entries.loan_ledger_entries_payment_id_foreign": 0,
+      "loan_ledger_entries.loan_ledger_entries_triggered_by_payment_id_foreign": 0,
+      "loan_refinances.loan_refinances_client_id_foreign": 0,
+      "loan_refinances.loan_refinances_new_loan_id_foreign": 0,
+      "loan_refinances.loan_refinances_old_loan_id_foreign": 0,
+      "payments.payments_client_id_foreign": 0,
+      "payments.payments_loan_id_foreign": 0,
+      "sms_notifications.sms_notifications_client_id_foreign": 0,
+      "sms_notifications.sms_notifications_loan_id_foreign": 0,
+      "sms_notifications.sms_notifications_sent_by_user_id_foreign": 0
+    }
+  }
+}

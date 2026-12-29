@@ -24,7 +24,7 @@ class PlatformCommercialController extends Controller
         // This query deliberately contains commercial metadata only.
         $accounts = Tenant::query()->orderByDesc('id')->paginate(25, ['id', 'public_id', 'name', 'status']);
         $ids = $accounts->getCollection()->pluck('id');
-        $commercial = TenantCommercialAccount::whereIn('tenant_id', $ids)->where('environment', 'sandbox')->get()->keyBy('tenant_id');
+        $commercial = TenantCommercialAccount::whereIn('tenant_id', $ids)->where('environment', \App\Commercial\CommercialEnvironment::value())->get()->keyBy('tenant_id');
         $transfers = CommercialOwnerTransfer::whereIn('commercial_account_id', $commercial->pluck('id'))
             ->where('state', 'pending')->get()->keyBy('commercial_account_id');
         $members = TenantMembership::whereIn('tenant_id', $ids)->where('role', 'owner')->where('status', 'active')
