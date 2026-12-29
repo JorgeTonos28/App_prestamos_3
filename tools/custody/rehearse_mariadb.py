@@ -1,15 +1,16 @@
 """Exercise custody tools on a disposable, labelled MariaDB 11.4 container only."""
 
 import hashlib
-import io
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import shlex
+import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import traceback
@@ -88,8 +89,10 @@ os.execvp("docker", ["docker", "exec", "-i", os.environ["PRESTO_CUSTODY_CONTAINE
     key.unlink()
     capture_dir = root / "capture"
     capture_dir.mkdir(mode=0o700)
-    common = ["--certificate", str(cert), "--certificate-sha256", sha(cert.read_bytes())]
-    envelope = [sys.executable, str(HERE / "envelope.py")]
+    synthetic_source = root / "synthetic-source"
+    logo = synthetic_source / "storage/app/public/settings/legacy-logo.png"
+    logo.parent.mkdir(parents=True)
+    shutil.copyfile(lab_root / "legacy/assets/public/settings/legacy-logo.png", logo)
     source_command = ('export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"; exec mariadb-dump --user=root '
                       '--single-transaction --quick --hex-blob --default-character-set=utf8mb4 --skip-lock-tables '
                       '--skip-add-drop-table --skip-add-locks --skip-disable-keys --no-tablespaces --tz-utc '
@@ -99,22 +102,52 @@ os.execvp("docker", ["docker", "exec", "-i", os.environ["PRESTO_CUSTODY_CONTAINE
                        '--no-tablespaces --skip-lock-tables --no-create-info --skip-triggers --order-by-primary '
                        '--compact --skip-comments --skip-extended-insert --skip-add-locks --skip-disable-keys presto_p5_legacy')
     docker = ["docker", "exec", "-i", maria.name, "sh", "-c"]
-    phase = "encrypted_capture"
-    with patch.object(capture, "SSH", docker):
-        capture.sealed_stream(source_command, capture_dir / "database.cms",
-                              {"certificate": str(cert), "certificate_sha256": sha(cert.read_bytes())})
-    logical = run([*docker, logical_command])
     version = run(["docker", "exec", maria.name, "mariadb-dump", "--version"]).decode()
-    dump_version = capture.dump_version(version)
-    archive = io.BytesIO()
-    with tarfile.open(fileobj=archive, mode="w") as tar:
-        tar.add(lab_root / "legacy/assets/public/settings/legacy-logo.png", arcname="storage/app/public/settings/legacy-logo.png")
-    run([*envelope, "seal", *common, "--output", capture_dir / "assets.cms"], input_bytes=archive.getvalue())
-    receipt = {"source_identity_sha256": source_hash, "tables": counts, "asset_files": 1,
-               "asset_bytes": (lab_root / "legacy/assets/public/settings/legacy-logo.png").stat().st_size,
-               "dump_version": dump_version, "logical_sha256": sha(logical),
-               **{name + "_sha256": sha((capture_dir / (name + ".cms")).read_bytes()) for name in ("database", "assets")}}
-    private(capture_dir / "receipt.json", json.dumps(receipt))
+    # Substitute only the SSH transport and source metadata probe. The actual
+    # capture orchestrator, dump, encryption, receipt and restore run unchanged.
+    def source_remote(command, **_):
+        if command.startswith("mariadb --defaults-file="):
+            return (source_hash + "\n").encode()
+        if command.startswith("bash -o pipefail"):
+            return (sha(run([*docker, logical_command])) + "  -\n").encode()
+        if command == "mariadb-dump --version":
+            return version.encode()
+        if " | awk " in command:
+            return f"1 {logo.stat().st_size}\n".encode()
+        if "test ! -L" in command and "find " in command:
+            return b""
+        raise RuntimeError("unexpected_synthetic_source_command")
+
+    metadata = {"schema_sha256": sha(json.dumps(names).encode()),
+                "tables": {name: {"rows": count, "engine": "InnoDB"} for name, count in counts.items()},
+                "migrations": sorted(ran)}
+    sealed_stream = capture.sealed_stream
+    def source_stream(command, output, config):
+        if "mariadb-dump --defaults-file=" in command:
+            transport, translated = docker, source_command
+        elif "tar -cf -" in command:
+            transport = ["sh", "-c"]
+            translated = "tar -cf - -C " + shlex.quote(str(synthetic_source)) + " storage/app/public"
+        else:
+            raise RuntimeError("unexpected_synthetic_stream")
+        with patch.object(capture, "SSH", transport):
+            sealed_stream(translated, output, config)
+
+    now = datetime.now(timezone.utc)
+    capture_config = {"approval_ref": "synthetic-test", "barrier_receipt": "synthetic-test",
+                      "window_start_utc": (now - timedelta(minutes=1)).isoformat(),
+                      "window_end_utc": (now + timedelta(minutes=30)).isoformat(),
+                      "objects_visibility_verified": True, "source_schema": "presto_p5_legacy",
+                      "source_identity_sha256": source_hash, "asset_roots": ["storage/app/public"],
+                      "output_dir": str(capture_dir), "certificate": str(cert),
+                      "certificate_sha256": sha(cert.read_bytes())}
+    phase = "encrypted_capture"
+    with patch.object(capture, "remote", side_effect=source_remote), \
+            patch.object(capture, "inventory", return_value=metadata), \
+            patch.object(capture, "sealed_stream", side_effect=source_stream):
+        capture.capture(capture_config)
+    original_receipt = (capture_dir / "receipt.json").read_bytes()
+    receipt = json.loads(original_receipt)
     guard = secrets.token_hex(24)
     private(root / ".presto-isolated", guard)
     config = {"driver": "mysql", "host": "127.0.0.1", "port": maria.port, "database": schema,
@@ -145,7 +178,7 @@ os.execvp("docker", ["docker", "exec", "-i", os.environ["PRESTO_CUSTODY_CONTAINE
     except ValueError:
         pass
     (capture_dir / "database.cms").write_bytes(original)
-    private(capture_dir / "receipt.json", json.dumps(receipt))
+    private(capture_dir / "receipt.json", original_receipt)
     phase = "restore_and_reject_nonempty"
     restore.restore(config_file)
     try:
